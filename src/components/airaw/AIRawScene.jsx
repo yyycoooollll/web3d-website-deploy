@@ -1,0 +1,271 @@
+﻿'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Volume2, VolumeX } from 'lucide-react';
+import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
+
+
+export default function AIRawScene() {
+  const videoRef = useRef(null);
+  const transitionTimerRef = useRef(null);
+  const depthTimerRef = useRef(null);
+  const [scene, setScene] = useState('intro');
+  const [isMuted, setIsMuted] = useState(true);
+  const [isIntroDone, setIsIntroDone] = useState(false);
+  const [showChapter1, setShowChapter1] = useState(false);
+  const [showDepthText, setShowDepthText] = useState(false);
+  const [videoError, setVideoError] = useState(null);
+
+  useEffect(() => {
+    const timer1 = window.setTimeout(() => {
+      setIsIntroDone(true);
+    }, 5000);
+
+    const timer2 = window.setTimeout(() => {
+      setShowChapter1(true);
+    }, 5000);
+
+    return () => {
+      window.clearTimeout(timer1);
+      window.clearTimeout(timer2);
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+      if (depthTimerRef.current !== null) {
+        window.clearTimeout(depthTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (scene === 'depth') {
+      // Show depth text after 2 seconds
+      depthTimerRef.current = window.setTimeout(() => {
+        setShowDepthText(true);
+      }, 2000);
+    } else {
+      // Reset depth text state when leaving depth scene
+      setShowDepthText(false);
+      if (depthTimerRef.current !== null) {
+        window.clearTimeout(depthTimerRef.current);
+      }
+    }
+
+    return () => {
+      if (depthTimerRef.current !== null) {
+        window.clearTimeout(depthTimerRef.current);
+      }
+    };
+  }, [scene]);
+
+  const toggleAudio = () => {
+    if (!videoRef.current) return;
+    videoRef.current.muted = !videoRef.current.muted;
+    setIsMuted(videoRef.current.muted);
+  };
+
+  const startTransition = () => {
+    if (scene !== 'intro') return;
+    setScene('transition');
+    transitionTimerRef.current = window.setTimeout(() => {
+      setScene('depth');
+    }, 1200);
+  };
+
+  const videoSrc = '/demo1.mp4';
+  const depthVideoSrc = '/depth/video1_vis.mp4';
+
+  const handleVideoError = () => {
+    const code = videoRef.current?.error?.code;
+    const reasonMap = {
+      1: 'Video loading was interrupted.',
+      2: 'A network error occurred while downloading the video.',
+      3: 'Video decoding failed. The codec may not be supported.',
+      4: 'The video resource is unavailable or unsupported.',
+    };
+    setVideoError(reasonMap[code ?? 4]);
+  };
+
+  const clearVideoError = () => {
+    setVideoError(null);
+  };
+
+  const isDepthMounted = scene === 'transition' || scene === 'depth';
+
+  return (
+    <div className="relative h-screen w-full overflow-hidden bg-black">
+      <motion.div
+        animate={{
+          opacity: scene === 'depth' ? 0 : 1,
+          scale: scene === 'transition' ? 1.015 : 1,
+        }}
+        transition={{ duration: scene === 'depth' ? 0.65 : 0.5, ease: 'easeInOut' }}
+        className="absolute inset-0 z-10"
+      >
+        <motion.video
+          ref={videoRef}
+          src={videoSrc}
+          autoPlay
+          loop
+          muted
+          preload="auto"
+          playsInline
+          onError={handleVideoError}
+          onCanPlay={clearVideoError}
+          onLoadedData={clearVideoError}
+          animate={{
+            filter: isIntroDone
+              ? 'grayscale(100%) contrast(132%) brightness(118%)'
+              : 'grayscale(0%) contrast(100%) brightness(100%)',
+          }}
+          transition={{ duration: 2, ease: 'easeInOut' }}
+          className="h-full w-full object-cover"
+        />
+
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: isIntroDone ? 0.58 : 0 }}
+          transition={{ duration: 2 }}
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(255,255,255,0.86)_100%)]"
+        />
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: isIntroDone ? 0.22 : 0 }}
+          transition={{ duration: 2 }}
+          className="pointer-events-none absolute inset-0 bg-black"
+        />
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: isIntroDone ? 0.9 : 0 }}
+          transition={{ duration: 2.4 }}
+          className="pointer-events-none absolute inset-x-[-8%] top-[-6vh] h-[32vh] bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.5)_0%,rgba(255,255,255,0.16)_34%,rgba(0,0,0,0)_78%)] blur-[92px]"
+        />
+
+        {videoError && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-6 text-center text-white">
+            <div>
+              <p className="text-sm uppercase tracking-[0.2em] opacity-80">Video Load Error</p>
+              <p className="mt-3 text-base md:text-lg">{videoError}</p>
+              <p className="mt-2 text-xs md:text-sm opacity-80">Current source: {videoSrc}</p>
+            </div>
+          </div>
+        )}
+
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{
+            opacity: showChapter1 ? 1 : 0,
+            y: showChapter1 ? 0 : 18,
+          }}
+          transition={{ duration: 1.1, ease: 'easeOut' }}
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-6 text-center"
+        >
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.38em] text-white/72 md:text-xs">Segment 01</p>
+            <h1 className="mt-4 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+              Chapter 1
+            </h1>
+            <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white/72 md:text-[13px]">
+              story preface
+            </p>
+          </div>
+        </motion.div>
+
+        <button
+          onClick={startTransition}
+          aria-label="Enter depth scene"
+          className="absolute inset-0 z-30 cursor-pointer"
+        />
+      </motion.div>
+
+      <AnimatePresence>
+        {isDepthMounted && (
+          <motion.div
+            key="depth-scene"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: scene === 'depth' ? 1 : 0.08 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7, ease: 'easeOut' }}
+            className="absolute inset-0 z-20 bg-black"
+          >
+            <DepthVideoPointCloud src={depthVideoSrc} />
+            
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{
+                opacity: showDepthText ? 1 : 0,
+                y: showDepthText ? 0 : 18,
+              }}
+              transition={{ duration: 1.1, ease: 'easeOut' }}
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+            >
+              <p
+                style={{
+                  fontFamily: 'ZiYueYingYinSong, serif',
+                  fontSize: '34px',
+                  color: '#ffffff',
+                  maxWidth: '80%',
+                  lineHeight: 1.6,
+                  letterSpacing: '0.03em',
+                  fontStyle: 'italic',
+                }}
+              >
+                客家先民的南迁，是一部与天灾、瘟疫和恶劣山林相伴的史诗
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {scene === 'transition' && (
+          <motion.div
+            key="noise-transition"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.42, ease: 'easeInOut' }}
+            className="pointer-events-none absolute inset-0 z-40"
+          >
+            <motion.div
+              initial={{ opacity: 0.12, scale: 0.985, filter: 'blur(12px) contrast(1.08)' }}
+              animate={{ opacity: 1, scale: 1.04, filter: 'blur(1px) contrast(1.65)' }}
+              transition={{ duration: 1.1, ease: 'easeInOut' }}
+              className="absolute inset-0 bg-black"
+              style={{
+                backgroundImage: `
+                  radial-gradient(circle at 16% 22%, rgba(255,255,255,0.9) 0 1px, transparent 1.8px),
+                  radial-gradient(circle at 72% 24%, rgba(255,255,255,0.86) 0 1px, transparent 1.8px),
+                  radial-gradient(circle at 48% 68%, rgba(255,255,255,0.88) 0 1.1px, transparent 2px),
+                  radial-gradient(circle at 84% 78%, rgba(255,255,255,0.82) 0 0.9px, transparent 1.7px),
+                  repeating-radial-gradient(circle at center, rgba(255,255,255,0.12) 0 1px, transparent 1px 7px),
+                  linear-gradient(180deg, rgba(255,255,255,0.1) 0%, rgba(12,12,12,0.62) 54%, rgba(0,0,0,1) 100%)
+                `,
+                backgroundSize: '140px 140px, 180px 180px, 220px 220px, 170px 170px, 18px 18px, 100% 100%',
+                backgroundPosition: '0 0, 30px 24px, -20px 10px, 16px -30px, 0 0, 0 0',
+              }}
+            />
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.86 }}
+              transition={{ duration: 0.95, ease: 'easeInOut' }}
+              className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.14)_0%,rgba(255,255,255,0.05)_24%,rgba(0,0,0,0.14)_50%,rgba(0,0,0,0.94)_100%)]"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <button
+        onClick={(event) => {
+          event.stopPropagation();
+          toggleAudio();
+        }}
+        className="fixed bottom-8 right-8 z-50 rounded-full border border-white/10 bg-black/25 p-3 backdrop-blur-md transition-all duration-300 hover:bg-black/40"
+      >
+        {isMuted ? <VolumeX className="h-5 w-5 text-white/60" /> : <Volume2 className="h-5 w-5 text-white/90" />}
+      </button>
+    </div>
+  );
+}
+

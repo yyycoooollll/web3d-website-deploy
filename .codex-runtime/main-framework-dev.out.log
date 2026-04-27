@@ -1,0 +1,114 @@
+
+> react-three-next@2.0.0 dev
+> next dev -p 3202
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3202
+
+ ✓ Starting...
+ ○ (pwa) PWA support is disabled.
+ ✓ Ready in 3.3s
+ ○ Compiling / ...
+ ✓ Compiled / in 11.1s (2487 modules)
+ GET / 200 in 55ms
+ ✓ Compiled in 1117ms (2478 modules)
+ ✓ Compiled /airaw-preview in 344ms (2470 modules)
+ GET /airaw-preview 200 in 601ms
+ GET /airaw-preview 200 in 45ms
+ ✓ Compiled /_not-found in 291ms (2473 modules)
+ GET /_next/static/css/app/layout.css?v=1776874063228 404 in 370ms
+ GET /_next/static/chunks/webpack.js?v=1776874063228 404 in 372ms
+ GET /_next/static/chunks/main-app.js?v=1776874063228 404 in 49ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 49ms
+ GET /_next/static/chunks/app/airaw-preview/page.js 404 in 46ms
+ GET /_next/static/chunks/app/layout.js 404 in 45ms
+ GET / 200 in 60ms
+ GET /_next/static/css/app/layout.css?v=1776874077946 404 in 50ms
+ GET /_next/static/css/app/page.css?v=1776874077946 404 in 49ms
+ GET /_next/static/chunks/main-app.js?v=1776874077946 404 in 44ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 40ms
+ GET /_next/static/chunks/app/layout.js 404 in 40ms
+ GET /_next/static/chunks/app/page.js 404 in 40ms
+ GET / 200 in 69ms
+ GET /_next/static/css/app/page.css?v=1776874087094 404 in 35ms
+ GET /_next/static/css/app/layout.css?v=1776874087094 404 in 38ms
+ GET /_next/static/chunks/main-app.js?v=1776874087094 404 in 31ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 30ms
+ GET /_next/static/chunks/app/page.js 404 in 32ms
+ GET /_next/static/chunks/app/layout.js 404 in 31ms
+ GET /airaw-preview 200 in 68ms
+ GET /_next/static/css/app/layout.css?v=1776874093803 404 in 41ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 32ms
+ GET /_next/static/chunks/main-app.js?v=1776874093803 404 in 33ms
+ GET /_next/static/chunks/app/airaw-preview/page.js 404 in 29ms
+ GET /_next/static/chunks/app/layout.js 404 in 29ms
+ GET / 200 in 67ms
+ GET /_next/static/css/app/layout.css?v=1776874097972 404 in 55ms
+ GET /_next/static/css/app/page.css?v=1776874097972 404 in 55ms
+ GET /_next/static/chunks/main-app.js?v=1776874097972 404 in 46ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 44ms
+ GET /_next/static/chunks/app/page.js 404 in 43ms
+ GET /_next/static/chunks/app/layout.js 404 in 43ms
+ GET /airaw-preview 200 in 71ms
+ GET /_next/static/css/app/layout.css?v=1776874122057 404 in 55ms
+ GET /_next/static/chunks/main-app.js?v=1776874122057 404 in 40ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 39ms
+ GET /_next/static/chunks/app/airaw-preview/page.js 404 in 38ms
+ GET /_next/static/chunks/app/layout.js 404 in 36ms
+ GET /airaw-preview 200 in 86ms
+ GET /_next/static/css/app/layout.css?v=1777116779699 404 in 76ms
+ GET /_next/static/chunks/main-app.js?v=1777116779699 404 in 53ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 53ms
+ GET /_next/static/chunks/app/airaw-preview/page.js 404 in 48ms
+ GET /_next/static/chunks/app/layout.js 404 in 48ms
+ GET / 200 in 80ms
+ GET /_next/static/css/app/layout.css?v=1777116794484 404 in 25ms
+ GET /_next/static/css/app/page.css?v=1777116794484 404 in 25ms
+ GET /_next/static/chunks/main-app.js?v=1777116794484 404 in 40ms
+ GET /_next/static/chunks/app/page.js 404 in 36ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 35ms
+ GET /_next/static/chunks/app/layout.js 404 in 35ms
+ GET / 200 in 47ms
+ GET /_next/static/css/app/layout.css?v=1777116803289 404 in 53ms
+ GET /_next/static/css/app/page.css?v=1777116803289 404 in 54ms
+ GET /_next/static/chunks/main-app.js?v=1777116803289 404 in 51ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 51ms
+ GET /_next/static/chunks/app/page.js 404 in 51ms
+ GET /_next/static/chunks/app/layout.js 404 in 51ms
+ ✓ Compiled in 2.2s (2480 modules)
+ ✓ Compiled in 367ms (2480 modules)
+ ✓ Compiled in 397ms (2480 modules)
+ ✓ Compiled in 630ms (2480 modules)
+ ✓ Compiled in 322ms (2480 modules)
+ ✓ Compiled in 301ms (2480 modules)
+ ✓ Compiled in 1254ms (2480 modules)
+ ✓ Compiled in 719ms (2480 modules)
+ ✓ Compiled in 677ms (2480 modules)
+ ✓ Compiled in 384ms (2480 modules)
+ ✓ Compiled in 403ms (2480 modules)
+ ✓ Compiled in 352ms (2480 modules)
+ ✓ Compiled in 347ms (2480 modules)
+ ✓ Compiled in 491ms (2480 modules)
+ ✓ Compiled in 410ms (2480 modules)
+ ✓ Compiled in 403ms (2480 modules)
+ ✓ Compiled in 364ms (2480 modules)
+ ✓ Compiled in 431ms (2480 modules)
+ ✓ Compiled in 666ms (2480 modules)
+ ✓ Compiled in 898ms (2480 modules)
+ ✓ Compiled in 1015ms (2480 modules)
+ ✓ Compiled in 744ms (2480 modules)
+ ✓ Compiled in 592ms (2480 modules)
+ ✓ Compiled in 539ms (2480 modules)
+ ✓ Compiled in 469ms (2480 modules)
+ ✓ Compiled in 435ms (2480 modules)
+ ✓ Compiled in 362ms (2480 modules)
+ ✓ Compiled in 558ms (2480 modules)
+ ✓ Compiled in 422ms (2480 modules)
+ ✓ Compiled in 154ms (1250 modules)
+ ✓ Compiled in 457ms (2480 modules)
+ ✓ Compiled in 391ms (2480 modules)
+ ✓ Compiled in 356ms (2480 modules)
+ ✓ Compiled in 710ms (2480 modules)
+ ✓ Compiled in 636ms (2480 modules)
+ ✓ Compiled in 5.8s (2480 modules)
+ ✓ Compiled in 643ms (2480 modules)

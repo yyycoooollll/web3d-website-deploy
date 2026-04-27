@@ -1,0 +1,145 @@
+'use client'
+
+import { useRef, useState, useEffect } from 'react'
+import dynamic from 'next/dynamic'
+import useSceneStore from '@/store/sceneStore'
+
+const Scene = dynamic(() => import('@/components/canvas/Scene'), { ssr: false })
+
+const Layout = ({ children }) => {
+  const ref = useRef()
+  const { sceneState, showClickTip, whiteScreenOpacity, onMapDissolveComplete } = useSceneStore()
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
+  const textParallaxRef = useRef({ x: 0, y: 0 })
+  const animationFrameRef = useRef(null)
+
+  // 鼠标移动监听
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      const x = (e.clientX / window.innerWidth) * 2 - 1
+      const y = (e.clientY / window.innerHeight) * 2 - 1
+      
+      // 计算视差偏移（范围：-15px 到 15px）
+      textParallaxRef.current.x = -x * 15
+      textParallaxRef.current.y = y * 15
+      
+      setMousePos({ x: textParallaxRef.current.x, y: textParallaxRef.current.y })
+    }
+
+    window.addEventListener('mousemove', handleMouseMove)
+    return () => window.removeEventListener('mousemove', handleMouseMove)
+  }, [])
+
+  return (
+    <div
+      ref={ref}
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        overflow: 'auto',
+        touchAction: 'auto',
+      }}
+    >
+      {children}
+      <Scene
+        onMapDissolveComplete={onMapDissolveComplete}
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          pointerEvents: 'none',
+        }}
+        eventSource={ref}
+        eventPrefix='client'
+      />
+
+      {(sceneState === 'intro' || sceneState === 'map') && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100%',
+            pointerEvents: 'none',
+            zIndex: 40,
+            background:
+              'radial-gradient(circle at center, rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, 0.22) 68%, rgba(0, 0, 0, 0.62) 88%, rgba(0, 0, 0, 1) 100%)',
+          }}
+        />
+      )}
+
+      {/* Click 提示 */}
+      {showClickTip && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '20%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            fontSize: '12px',
+            color: '#666',
+            opacity: 1,
+            transition: 'opacity 0.6s ease-in-out',
+            cursor: 'pointer',
+            letterSpacing: '2px',
+            fontWeight: 300,
+            zIndex: 100,
+            pointerEvents: 'auto',
+          }}
+        >
+          Click to continue
+        </div>
+      )}
+
+      {/* 地图文字层 - 鼠标视差效果 */}
+      {sceneState === 'map' && (
+        <div
+          style={{
+            position: 'fixed',
+            top: `calc(50% + ${mousePos.y}px)`,
+            left: `calc(50% + ${mousePos.x}px)`,
+            transform: 'translate(-50%, -50%)',
+            fontSize: '34px',
+            color: '#000000',
+            textAlign: 'center',
+            opacity: 1,
+            transition: 'none',
+            pointerEvents: 'none',
+            zIndex: 50,
+            fontFamily: 'ZiYueYingYinSong, serif',
+            fontStyle: 'italic',
+            letterSpacing: '0.03em',
+            lineHeight: 1.6,
+            maxWidth: '90%',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          我的奶奶，是一位和平县的客家人
+        </div>
+      )}
+
+      {/* 白屏转场 */}
+      {whiteScreenOpacity > 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100%',
+            backgroundColor: '#ffffff',
+            opacity: whiteScreenOpacity,
+            pointerEvents: 'none',
+            zIndex: 9999,
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+export { Layout }

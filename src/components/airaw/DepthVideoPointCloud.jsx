@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
 import * as THREE from 'three';
 import gsap from 'gsap';
 
@@ -130,13 +130,39 @@ const depthFragmentShader = `
   }
 `;
 
-export default function DepthVideoPointCloud({ src }) {
+export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
   const containerRef = useRef(null);
   const [loadError, setLoadError] = useState(null);
   const materialRef = useRef(null);
   const dissolveProgressRef = useRef(0);
 
+  // ========== 暴露溶解方法给父组件 ==========
+  useImperativeHandle(ref, () => ({
+    triggerDissolve: () => {
+      if (dissolveProgressRef.current >= 1) return;
+
+      const dissolveObj = { value: 0 };
+      gsap.to(dissolveObj, {
+        value: 1.0,
+        duration: 3.5,
+        ease: 'power2.inOut',
+        onUpdate() {
+          dissolveProgressRef.current = dissolveObj.value;
+          if (materialRef.current) {
+            materialRef.current.uniforms.uDissolveProgress.value = dissolveObj.value;
+          }
+        },
+      });
+    }
+  }), []);
+
   useEffect(() => {
+    // ========== 新增：视频源改变时重置溶解进度 ==========
+    dissolveProgressRef.current = 0;
+    if (materialRef.current) {
+      materialRef.current.uniforms.uDissolveProgress.value = 0;
+    }
+
     const container = containerRef.current;
     if (!container) return;
 
@@ -155,7 +181,7 @@ export default function DepthVideoPointCloud({ src }) {
 
     const columns = 320;
     const rows = 180;
-    
+
     // ========== 适中的采样密度 - stride=1（原始密度）保留细腻细节 ==========
     const stride = 1;
     const sampledColumns = Math.floor(columns / stride);
@@ -180,11 +206,11 @@ export default function DepthVideoPointCloud({ src }) {
         const index = y * sampledColumns + x;
         const i3 = index * 3;
         const i2 = index * 2;  // ========== UV的2分量索引 ==========
-        
+
         // 原始视频坐标（应用stride）
         const srcX = x * stride;
         const srcY = y * stride;
-        
+
         const px = (srcX / (columns - 1) - 0.5) * width;
         const py = (0.5 - srcY / (rows - 1)) * height;
 
@@ -199,11 +225,11 @@ export default function DepthVideoPointCloud({ src }) {
         colors[i3] = 1;
         colors[i3 + 1] = 1;
         colors[i3 + 2] = 1;
-        
+
         // ========== 计算UV坐标 (0-1范围) ==========
         uvs[i2] = srcX / (columns - 1);      // U: 左到右 (0-1)
         uvs[i2 + 1] = srcY / (rows - 1);     // V: 上到下 (0-1)
-        
+
         // ========== 适中的点大小 - 方形像素 ==========
         sizes[index] = 1.0;
         // ========== 恢复完全不透明 - 增强体积感 ==========
@@ -225,7 +251,7 @@ export default function DepthVideoPointCloud({ src }) {
     // 加载噪声贴图
     const textureLoader = new THREE.TextureLoader();
     let noiseTexture = null;
-    
+
     textureLoader.load('/noise.png', (texture) => {
       noiseTexture = texture;
       if (materialRef.current) {
@@ -282,7 +308,7 @@ export default function DepthVideoPointCloud({ src }) {
             materialRef.current.uniforms.uFogColor.value.copy(params.fogColor);
           }
         }
-        
+
         // ========== 深度剔除参数 ==========
         if (params.depthCullMin !== undefined) {
           materialRef.current.uniforms.uDepthCullMin.value = Math.max(0, Math.min(1, params.depthCullMin));
@@ -293,7 +319,7 @@ export default function DepthVideoPointCloud({ src }) {
         if (params.enableDepthCull !== undefined) {
           materialRef.current.uniforms.uEnableDepthCull.value = Boolean(params.enableDepthCull);
         }
-        
+
         // ========== UV边缘羽化参数 ==========
         if (params.edgeFeatherRange !== undefined) {
           materialRef.current.uniforms.uEdgeFeatherRange.value = Math.max(0, Math.min(0.5, params.edgeFeatherRange));
@@ -363,25 +389,6 @@ export default function DepthVideoPointCloud({ src }) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     };
 
-    // 点击处理 - 启动溶解动画
-    const handleClick = () => {
-      if (dissolveProgressRef.current >= 1) return;
-      
-      const dissolveObj = { value: 0 };
-      gsap.to(dissolveObj, {
-        value: 1.0,
-        duration: 3.5,
-        ease: 'power2.inOut',
-        onUpdate() {
-          dissolveProgressRef.current = dissolveObj.value;
-          if (materialRef.current) {
-            materialRef.current.uniforms.uDissolveProgress.value = dissolveObj.value;
-          }
-        },
-      });
-    };
-
-    renderer.domElement.addEventListener('click', handleClick);
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('resize', handleResize);
 
@@ -396,7 +403,7 @@ export default function DepthVideoPointCloud({ src }) {
 
         for (let i = 0; i < total; i += 1) {
           const i3 = i * 3;
-          
+
           // ========== 根据stride调整像素索引 ==========
           // 从采样点的索引反推原始像素坐标
           const y_sample = Math.floor(i / sampledColumns);
@@ -404,10 +411,10 @@ export default function DepthVideoPointCloud({ src }) {
           const y_original = y_sample * stride;
           const x_original = x_sample * stride;
           const pixelIndex = (y_original * columns + x_original) * 4;
-          
+
           // 边界检查，确保不超出数组范围
           if (pixelIndex + 2 >= frame.length) continue;
-          
+
           const r = frame[pixelIndex];
           const g = frame[pixelIndex + 1];
           const b = frame[pixelIndex + 2];
@@ -443,7 +450,6 @@ export default function DepthVideoPointCloud({ src }) {
 
     return () => {
       window.cancelAnimationFrame(animationFrameId);
-      renderer.domElement.removeEventListener('click', handleClick);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('resize', handleResize);
       video.pause();
@@ -474,4 +480,4 @@ export default function DepthVideoPointCloud({ src }) {
       )}
     </div>
   );
-}
+});

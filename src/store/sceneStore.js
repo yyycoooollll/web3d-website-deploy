@@ -7,6 +7,7 @@ const useSceneStore = create((set) => ({
     bgColor: '#ffffff',
     cameraProgress: 0,
     onMapDissolveComplete: null,
+    mapDissolveProgress: 0,
 
     setSceneState: (state) => set({ sceneState: state }),
     setShowClickTip: (show) => set({ showClickTip: show }),
@@ -14,6 +15,7 @@ const useSceneStore = create((set) => ({
     setBgColor: (color) => set({ bgColor: color }),
     setCameraProgress: (progress) => set({ cameraProgress: progress }),
     setOnMapDissolveComplete: (handler) => set({ onMapDissolveComplete: handler }),
+    setMapDissolveProgress: (progress) => set({ mapDissolveProgress: progress }),
 }))
 
 export default useSceneStore

@@ -30,11 +30,12 @@ const DissolveMap = forwardRef(({ scale = 1, position = [0, 0, 0], onDissolveCom
     const localRef = useRef()
     const meshRef = useRef()
     const { camera, size } = useThree()
-    const { setSceneState } = useSceneStore()
+    const { setSceneState, setMapDissolveProgress } = useSceneStore()
     const [textures, setTextures] = useState({ map: null, noise: null })
     const [bgColor, setBgColor] = useState(new THREE.Color(1.0, 1.0, 1.0))
     const dissolveRef = useRef(0)
     const targetDissolveRef = useRef(0)
+    const lastReportedDissolveRef = useRef(-1)
     const hasAutoTriggeredRef = useRef(false)
     const textureLoadedRef = useRef(false)
 
@@ -100,17 +101,29 @@ const DissolveMap = forwardRef(({ scale = 1, position = [0, 0, 0], onDissolveCom
 
     // 更新纹理加载状态
     useEffect(() => {
+        setMapDissolveProgress(0)
+
         if (textures.map && textures.noise) {
             textureLoadedRef.current = true
         }
-    }, [textures])
+    }, [textures, setMapDissolveProgress])
+
+    useEffect(() => {
+        return () => setMapDissolveProgress(0)
+    }, [setMapDissolveProgress])
 
     // 动画帧更新
     useFrame((state) => {
         // 溶解效果更新
         if (localRef.current) {
             dissolveRef.current += (targetDissolveRef.current - dissolveRef.current) * 0.08
-            localRef.current.uDissolve = Math.max(0, Math.min(1, dissolveRef.current))
+            const clampedDissolve = Math.max(0, Math.min(1, dissolveRef.current))
+            localRef.current.uDissolve = clampedDissolve
+
+            if (Math.abs(clampedDissolve - lastReportedDissolveRef.current) > 0.01) {
+                lastReportedDissolveRef.current = clampedDissolve
+                setMapDissolveProgress(clampedDissolve)
+            }
         }
 
         // ========== 视差鼠标跟随效果 ==========

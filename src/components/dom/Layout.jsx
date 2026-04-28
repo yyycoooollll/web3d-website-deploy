@@ -18,11 +18,11 @@ const Layout = ({ children }) => {
     const handleMouseMove = (e) => {
       const x = (e.clientX / window.innerWidth) * 2 - 1
       const y = (e.clientY / window.innerHeight) * 2 - 1
-      
+
       // 计算视差偏移（范围：-15px 到 15px）
       textParallaxRef.current.x = -x * 15
       textParallaxRef.current.y = y * 15
-      
+
       setMousePos({ x: textParallaxRef.current.x, y: textParallaxRef.current.y })
     }
 
@@ -72,6 +72,23 @@ const Layout = ({ children }) => {
         />
       )}
 
+      {/* 地图灰色蒙版 */}
+      {sceneState === 'map' && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100%',
+            pointerEvents: 'none',
+            zIndex: 44,
+            backgroundColor: 'rgba(96, 96, 96, 0.36)',
+            backdropFilter: 'blur(1.5px)',
+          }}
+        />
+      )}
+
       {/* Click 提示 */}
       {showClickTip && (
         <div
@@ -104,7 +121,7 @@ const Layout = ({ children }) => {
             left: `calc(50% + ${mousePos.x}px)`,
             transform: 'translate(-50%, -50%)',
             fontSize: '34px',
-            color: '#000000',
+            color: '#ffffff',
             textAlign: 'center',
             opacity: 1,
             transition: 'none',

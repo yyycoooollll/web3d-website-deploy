@@ -7,15 +7,34 @@ import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
 
 
 export default function AIRawScene() {
+  const PRIMARY_DEPTH_VIDEO_SRC = '/depth/video1_vis.mp4';
+  const JIMENG_DEPTH_VIDEO_SRC = '/depth/jimeng_vis.mp4';
+
   const videoRef = useRef(null);
   const transitionTimerRef = useRef(null);
   const depthTimerRef = useRef(null);
+  const depthVideoRef = useRef(null);
   const [scene, setScene] = useState('intro');
   const [isMuted, setIsMuted] = useState(true);
   const [isIntroDone, setIsIntroDone] = useState(false);
   const [showChapter1, setShowChapter1] = useState(false);
   const [showDepthText, setShowDepthText] = useState(false);
+  const [showDepthText2, setShowDepthText2] = useState(false);
   const [videoError, setVideoError] = useState(null);
+  const [currentDepthVideo, setCurrentDepthVideo] = useState(PRIMARY_DEPTH_VIDEO_SRC);
+  const [depthParams] = useState({
+    fogNear: 30,
+    fogFar: 80,
+    fogDensity: 0.37,
+    depthCullMin: 0.0,
+    depthCullMax: 1.0,
+    edgeFeatherRange: 0.3,
+    enableDepthCull: true,
+    enableEdgeMask: true,
+  });
+
+  const isPrimaryDepthVideo = currentDepthVideo === PRIMARY_DEPTH_VIDEO_SRC;
+  const isJimengDepthVideo = currentDepthVideo === JIMENG_DEPTH_VIDEO_SRC;
 
   useEffect(() => {
     const timer1 = window.setTimeout(() => {
@@ -39,14 +58,31 @@ export default function AIRawScene() {
   }, []);
 
   useEffect(() => {
-    if (scene === 'depth') {
-      // Show depth text after 2 seconds
+    if (scene === 'depth' && isPrimaryDepthVideo) {
       depthTimerRef.current = window.setTimeout(() => {
         setShowDepthText(true);
       }, 2000);
+
+      const depthTimer2Ref = window.setTimeout(() => {
+        setShowDepthText(false);
+        setShowDepthText2(true);
+      }, 5000);
+
+      const depthAutoDissolveRef = window.setTimeout(() => {
+        setShowDepthText(false);
+        setShowDepthText2(false);
+        if (depthVideoRef.current) {
+          depthVideoRef.current.triggerDissolve();
+        }
+      }, 9000);
+
+      return () => {
+        window.clearTimeout(depthTimer2Ref);
+        window.clearTimeout(depthAutoDissolveRef);
+      };
     } else {
-      // Reset depth text state when leaving depth scene
       setShowDepthText(false);
+      setShowDepthText2(false);
       if (depthTimerRef.current !== null) {
         window.clearTimeout(depthTimerRef.current);
       }
@@ -57,13 +93,35 @@ export default function AIRawScene() {
         window.clearTimeout(depthTimerRef.current);
       }
     };
-  }, [scene]);
+  }, [scene, isPrimaryDepthVideo]);
 
   const toggleAudio = () => {
     if (!videoRef.current) return;
     videoRef.current.muted = !videoRef.current.muted;
     setIsMuted(videoRef.current.muted);
   };
+
+  useEffect(() => {
+    if (scene === 'depth' && isPrimaryDepthVideo) {
+      const dissolveCompleteTimer = window.setTimeout(() => {
+        setCurrentDepthVideo(JIMENG_DEPTH_VIDEO_SRC);
+        setShowDepthText(false);
+        setShowDepthText2(false);
+      }, 12500);
+
+      return () => {
+        window.clearTimeout(dissolveCompleteTimer);
+      };
+    }
+  }, [scene, isPrimaryDepthVideo]);
+
+  useEffect(() => {
+    if (scene !== 'depth' || !isJimengDepthVideo) return;
+
+    if (typeof window !== 'undefined' && typeof window.setDepthCloudParams === 'function') {
+      window.setDepthCloudParams(depthParams);
+    }
+  }, [scene, isJimengDepthVideo, depthParams]);
 
   const startTransition = () => {
     if (scene !== 'intro') return;
@@ -74,7 +132,7 @@ export default function AIRawScene() {
   };
 
   const videoSrc = '/demo1.mp4';
-  const depthVideoSrc = '/depth/video1_vis.mp4';
+  const depthVideoSrc = currentDepthVideo;
 
   const handleVideoError = () => {
     const code = videoRef.current?.error?.code;
@@ -189,13 +247,13 @@ export default function AIRawScene() {
             transition={{ duration: 0.7, ease: 'easeOut' }}
             className="absolute inset-0 z-20 bg-black"
           >
-            <DepthVideoPointCloud src={depthVideoSrc} />
-            
+            <DepthVideoPointCloud ref={depthVideoRef} src={depthVideoSrc} />
+
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{
-                opacity: showDepthText ? 1 : 0,
-                y: showDepthText ? 0 : 18,
+                opacity: isPrimaryDepthVideo && showDepthText ? 1 : 0,
+                y: isPrimaryDepthVideo && showDepthText ? 0 : 18,
               }}
               transition={{ duration: 1.1, ease: 'easeOut' }}
               className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
@@ -214,6 +272,32 @@ export default function AIRawScene() {
                 客家先民的南迁，是一部与天灾、瘟疫和恶劣山林相伴的史诗
               </p>
             </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{
+                opacity: isPrimaryDepthVideo && showDepthText2 ? 1 : 0,
+                y: isPrimaryDepthVideo && showDepthText2 ? 0 : 18,
+              }}
+              transition={{ duration: 1.1, ease: 'easeOut' }}
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+            >
+              <p
+                style={{
+                  fontFamily: 'ZiYueYingYinSong, serif',
+                  fontSize: '34px',
+                  color: '#ffffff',
+                  maxWidth: '80%',
+                  lineHeight: 1.6,
+                  letterSpacing: '0.03em',
+                  fontStyle: 'italic',
+                }}
+              >
+                当现实的苦难无法用常理解答时，他们凭借心灵的直觉，相信天地间存在着能够护佑万物的力量。
+              </p>
+            </motion.div>
+
+
           </motion.div>
         )}
       </AnimatePresence>

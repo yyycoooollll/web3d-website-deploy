@@ -47,6 +47,8 @@ const depthFragmentShader = `
   varying vec2 vUv;  // 原始纹理坐标
   
   uniform sampler2D uNoiseTexture;
+  uniform sampler2D uColorTexture;
+  uniform bool uHasColorTexture;
   uniform float uDissolveProgress;
   
   // ========== 雾化参数（可调节） ==========
@@ -114,7 +116,12 @@ const depthFragmentShader = `
     
     // ========== 最终合成 - 方形像素 + 噪声溶解 + 边缘羽化 ==========
     float finalAlpha = vOpacity * dissolveAlpha * edgeAlpha;  // 乘以边缘遮罩
-    vec3 finalColor = vec3(1.0) + vec3(edgeBurn * 0.2);
+    vec3 finalColor;
+    if (uHasColorTexture) {
+      finalColor = texture2D(uColorTexture, vec2(vUv.x, 1.0 - vUv.y)).rgb;
+    } else {
+      finalColor = vec3(1.0) + vec3(edgeBurn * 0.2);
+    }
     
     // ========== 深度衰减雾化效果 ==========
     // 计算距离摄像机的深度
@@ -130,7 +137,7 @@ const depthFragmentShader = `
   }
 `;
 
-export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
+export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }, ref) {
   const containerRef = useRef(null);
   const [loadError, setLoadError] = useState(null);
   const materialRef = useRef(null);
@@ -161,6 +168,7 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
     dissolveProgressRef.current = 0;
     if (materialRef.current) {
       materialRef.current.uniforms.uDissolveProgress.value = 0;
+      materialRef.current.uniforms.uHasColorTexture.value = false;
     }
 
     const container = containerRef.current;
@@ -253,6 +261,13 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
     let noiseTexture = null;
 
     textureLoader.load('/noise.png', (texture) => {
+      // 设置纹理的 wrap 和 filter 模式
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearMipMapLinearFilter;
+      texture.needsUpdate = true;
+      
       noiseTexture = texture;
       if (materialRef.current) {
         materialRef.current.uniforms.uNoiseTexture.value = texture;
@@ -266,6 +281,8 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
       transparent: true,
       uniforms: {
         uNoiseTexture: { value: noiseTexture },
+        uColorTexture: { value: null },
+        uHasColorTexture: { value: false },
         uDissolveProgress: { value: 0.0 },
         // ========== 雾化参数 ==========
         uFogNear: { value: 10 },        // 雾化开始距离（从相机）
@@ -354,6 +371,64 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
       };
     }
 
+    // ========== 色彩视频支持 ==========
+    let colorCanvas = null;
+    let colorContext = null;
+    let colorVideo = null;
+    let colorVideoReady = false;
+    const colorHandlers = {};
+
+    if (colorSrc) {
+      colorCanvas = document.createElement('canvas');
+      colorCanvas.width = columns;
+      colorCanvas.height = rows;
+      colorContext = colorCanvas.getContext('2d', { willReadFrequently: true });
+
+      if (!colorContext) {
+        setLoadError('Unable to analyze the color video.');
+        return () => {
+          geometry.dispose();
+          material.dispose();
+          renderer.dispose();
+          if (container.contains(renderer.domElement)) {
+            container.removeChild(renderer.domElement);
+          }
+        };
+      }
+
+      colorVideo = document.createElement('video');
+      colorVideo.src = colorSrc;
+      colorVideo.loop = true;
+      colorVideo.muted = true;
+      colorVideo.playsInline = true;
+      colorVideo.crossOrigin = 'anonymous';
+      colorVideo.preload = 'auto';
+
+      colorHandlers.canplay = () => {
+        colorVideoReady = true;
+        // 创建 VideoTexture 并设到 shader uniforms
+        if (colorVideo && materialRef.current) {
+          const colorTexture = new THREE.VideoTexture(colorVideo);
+          colorTexture.colorSpace = THREE.SRGBColorSpace;
+          materialRef.current.uniforms.uColorTexture.value = colorTexture;
+          materialRef.current.uniforms.uHasColorTexture.value = true;
+        }
+        if (colorVideo && video.paused === false) {
+          colorVideo.play().catch(() => {
+            // 色彩视频播放失败，但不阻断主流程
+          });
+        }
+      };
+
+      colorHandlers.error = () => {
+        // 色彩视频加载失败，但不影响深度视频的显示
+      };
+
+      colorVideo.addEventListener('canplay', colorHandlers.canplay);
+      colorVideo.addEventListener('error', colorHandlers.error);
+      colorVideo.load();
+    }
+
     const video = document.createElement('video');
     video.src = src;
     video.loop = true;
@@ -366,6 +441,12 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
       video.play().catch(() => {
         setLoadError('The browser blocked autoplay for the depth video.');
       });
+
+      if (colorVideo && colorVideoReady) {
+        colorVideo.play().catch(() => {
+          // 色彩视频播放失败，但不阻断主流程
+        });
+      }
     };
 
     const handleError = () => {
@@ -401,6 +482,13 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
         context.drawImage(video, 0, 0, columns, rows);
         const frame = context.getImageData(0, 0, columns, rows).data;
 
+        // ========== 提取色彩帧 ==========
+        let colorFrame = null;
+        if (colorVideo && colorContext && colorVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          colorContext.drawImage(colorVideo, 0, 0, columns, rows);
+          colorFrame = colorContext.getImageData(0, 0, columns, rows).data;
+        }
+
         for (let i = 0; i < total; i += 1) {
           const i3 = i * 3;
 
@@ -415,6 +503,7 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
           // 边界检查，确保不超出数组范围
           if (pixelIndex + 2 >= frame.length) continue;
 
+          // ========== 从深度视频提取亮度用于深度计算 ==========
           const r = frame[pixelIndex];
           const g = frame[pixelIndex + 1];
           const b = frame[pixelIndex + 2];
@@ -428,10 +517,19 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
           positions[i3 + 1] = basePositions[i3 + 1];
           positions[i3 + 2] += (depth + shimmer - positions[i3 + 2]) * 0.4;
 
-          const intensity = THREE.MathUtils.clamp(Math.pow(contrast, 0.18) * 2.8 - 0.72, 0, 1);
-          colors[i3] = intensity;
-          colors[i3 + 1] = intensity;
-          colors[i3 + 2] = intensity;
+          // ========== 处理颜色：优先使用色彩视频，否则用深度的亮度 ==========
+          if (colorFrame) {
+            // 从色彩视频直接取 RGB 并归一化
+            colors[i3] = colorFrame[pixelIndex] / 255;
+            colors[i3 + 1] = colorFrame[pixelIndex + 1] / 255;
+            colors[i3 + 2] = colorFrame[pixelIndex + 2] / 255;
+          } else {
+            // 原来的行为：基于深度的亮度
+            const intensity = THREE.MathUtils.clamp(Math.pow(contrast, 0.18) * 2.8 - 0.72, 0, 1);
+            colors[i3] = intensity;
+            colors[i3 + 1] = intensity;
+            colors[i3 + 2] = intensity;
+          }
         }
 
         positionAttribute.needsUpdate = true;
@@ -455,6 +553,18 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
       video.pause();
       video.removeEventListener('canplay', handleCanPlay);
       video.removeEventListener('error', handleError);
+      if (colorVideo) {
+        colorVideo.pause();
+        if (colorHandlers.canplay) {
+          colorVideo.removeEventListener('canplay', colorHandlers.canplay);
+        }
+        if (colorHandlers.error) {
+          colorVideo.removeEventListener('error', colorHandlers.error);
+        }
+        if (colorCanvas && colorContext) {
+          colorContext.clearRect(0, 0, colorCanvas.width, colorCanvas.height);
+        }
+      }
       geometry.dispose();
       material.dispose();
       if (noiseTexture) {
@@ -465,7 +575,7 @@ export default forwardRef(function DepthVideoPointCloud({ src }, ref) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [src]);
+  }, [src, colorSrc]);
 
   return (
     <div className="relative h-full w-full">

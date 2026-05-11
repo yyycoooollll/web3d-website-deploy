@@ -2,27 +2,43 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Volume2, VolumeX } from 'lucide-react';
+import gsap from 'gsap';
 import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
 
 
 export default function AIRawScene() {
   const PRIMARY_DEPTH_VIDEO_SRC = '/depth/video1_vis.mp4';
   const JIMENG_DEPTH_VIDEO_SRC = '/depth/jimeng_vis.mp4';
+  const VIDEO_DEPTH_VIDEO_SRC = '/depth/video-depth_vis.mp4';
+  const VIDEO_COLOR_VIDEO_SRC = '/depth/video-color.mp4';
 
   const videoRef = useRef(null);
   const transitionTimerRef = useRef(null);
   const depthTimerRef = useRef(null);
+  const depthTransitionTimerRef = useRef(null);
   const depthVideoRef = useRef(null);
+  const lastIntroTimeRef = useRef(0);
   const [scene, setScene] = useState('intro');
-  const [isMuted, setIsMuted] = useState(true);
+  const [whiteOverlay, setWhiteOverlay] = useState(0);
+  const [allowEnter, setAllowEnter] = useState(false);
   const [isIntroDone, setIsIntroDone] = useState(false);
   const [showChapter1, setShowChapter1] = useState(false);
   const [showDepthText, setShowDepthText] = useState(false);
   const [showDepthText2, setShowDepthText2] = useState(false);
   const [videoError, setVideoError] = useState(null);
   const [currentDepthVideo, setCurrentDepthVideo] = useState(PRIMARY_DEPTH_VIDEO_SRC);
+  const [isDepthTransitioning, setIsDepthTransitioning] = useState(false);
   const [depthParams] = useState({
+    fogNear: 18,
+    fogFar: 139,
+    fogDensity: 0.66,
+    depthCullMin: 0.0,
+    depthCullMax: 0.61,
+    edgeFeatherRange: 0.01,
+    enableDepthCull: true,
+    enableEdgeMask: true,
+  });
+  const [jimengParams, setJimengParams] = useState({
     fogNear: 30,
     fogFar: 80,
     fogDensity: 0.37,
@@ -35,6 +51,7 @@ export default function AIRawScene() {
 
   const isPrimaryDepthVideo = currentDepthVideo === PRIMARY_DEPTH_VIDEO_SRC;
   const isJimengDepthVideo = currentDepthVideo === JIMENG_DEPTH_VIDEO_SRC;
+  const isVideoDepthVideo = currentDepthVideo === VIDEO_DEPTH_VIDEO_SRC;
 
   useEffect(() => {
     const timer1 = window.setTimeout(() => {
@@ -56,6 +73,43 @@ export default function AIRawScene() {
       }
     };
   }, []);
+
+  // try to unmute and play chapter background video (may be blocked by autoplay policies)
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    try {
+      vid.muted = false;
+      vid.play().catch(() => {
+        // autoplay blocked; will require user interaction
+      });
+    } catch (e) {}
+  }, []);
+
+  // allow entering next only after one loop of the background video has completed
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    const handleLoaded = () => {
+      setAllowEnter(false);
+      lastIntroTimeRef.current = 0;
+    };
+    const handleTime = () => {
+      const dur = vid.duration || 0;
+      const t = vid.currentTime || 0;
+      // if we've reached the end region or the time wrapped (looped), allow enter
+      if (dur > 0 && (t >= dur - 0.05 || t < lastIntroTimeRef.current)) {
+        setAllowEnter(true);
+      }
+      lastIntroTimeRef.current = t;
+    };
+    vid.addEventListener('loadedmetadata', handleLoaded);
+    vid.addEventListener('timeupdate', handleTime);
+    return () => {
+      vid.removeEventListener('loadedmetadata', handleLoaded);
+      vid.removeEventListener('timeupdate', handleTime);
+    };
+  }, [currentDepthVideo]);
 
   useEffect(() => {
     if (scene === 'depth' && isPrimaryDepthVideo) {
@@ -95,11 +149,7 @@ export default function AIRawScene() {
     };
   }, [scene, isPrimaryDepthVideo]);
 
-  const toggleAudio = () => {
-    if (!videoRef.current) return;
-    videoRef.current.muted = !videoRef.current.muted;
-    setIsMuted(videoRef.current.muted);
-  };
+  
 
   useEffect(() => {
     if (scene === 'depth' && isPrimaryDepthVideo) {
@@ -116,16 +166,68 @@ export default function AIRawScene() {
   }, [scene, isPrimaryDepthVideo]);
 
   useEffect(() => {
-    if (scene !== 'depth' || !isJimengDepthVideo) return;
+    if (scene === 'depth' && isJimengDepthVideo) {
+      const dissolveCompleteTimer = window.setTimeout(() => {
+        setCurrentDepthVideo(VIDEO_DEPTH_VIDEO_SRC);
+        setShowDepthText(false);
+        setShowDepthText2(false);
+      }, 12500);
+
+      return () => {
+        window.clearTimeout(dissolveCompleteTimer);
+      };
+    }
+  }, [scene, isJimengDepthVideo]);
+
+  const advanceToVideoDepth = () => {
+    if (!isJimengDepthVideo || isDepthTransitioning) return;
+
+    setIsDepthTransitioning(true);
+    setShowDepthText(false);
+    setShowDepthText2(false);
+
+    if (depthVideoRef.current) {
+      depthVideoRef.current.triggerDissolve();
+    }
+
+    if (depthTransitionTimerRef.current !== null) {
+      window.clearTimeout(depthTransitionTimerRef.current);
+    }
+
+    depthTransitionTimerRef.current = window.setTimeout(() => {
+      setCurrentDepthVideo(VIDEO_DEPTH_VIDEO_SRC);
+      setIsDepthTransitioning(false);
+    }, 3500);
+  };
+
+  useEffect(() => {
+    if (scene !== 'depth' || !isVideoDepthVideo) return;
 
     if (typeof window !== 'undefined' && typeof window.setDepthCloudParams === 'function') {
       window.setDepthCloudParams(depthParams);
     }
-  }, [scene, isJimengDepthVideo, depthParams]);
+  }, [scene, isVideoDepthVideo, depthParams]);
+
+  useEffect(() => {
+    if (scene !== 'depth' || !isJimengDepthVideo) return;
+
+    if (typeof window !== 'undefined' && typeof window.setDepthCloudParams === 'function') {
+      window.setDepthCloudParams(jimengParams);
+    }
+  }, [scene, isJimengDepthVideo, jimengParams]);
 
   const startTransition = () => {
     if (scene !== 'intro') return;
+    // require one full loop of the intro video before allowing enter
+    if (!allowEnter) return;
     setScene('transition');
+    // stop chapter background audio when entering transition
+    if (videoRef.current) {
+      try {
+        videoRef.current.muted = true;
+        videoRef.current.pause();
+      } catch (e) {}
+    }
     transitionTimerRef.current = window.setTimeout(() => {
       setScene('depth');
     }, 1200);
@@ -166,7 +268,7 @@ export default function AIRawScene() {
           src={videoSrc}
           autoPlay
           loop
-          muted
+          muted={false}
           preload="auto"
           playsInline
           onError={handleVideoError}
@@ -247,7 +349,21 @@ export default function AIRawScene() {
             transition={{ duration: 0.7, ease: 'easeOut' }}
             className="absolute inset-0 z-20 bg-black"
           >
-            <DepthVideoPointCloud ref={depthVideoRef} src={depthVideoSrc} />
+            <DepthVideoPointCloud
+              ref={depthVideoRef}
+              src={depthVideoSrc}
+              colorSrc={isVideoDepthVideo ? VIDEO_COLOR_VIDEO_SRC : null}
+            />
+
+
+
+            {isJimengDepthVideo && !isDepthTransitioning && (
+              <button
+                onClick={advanceToVideoDepth}
+                aria-label="Advance to video-depth scene"
+                className="absolute inset-0 z-30 cursor-pointer bg-transparent"
+              />
+            )}
 
             <motion.div
               initial={{ opacity: 0, y: 18 }}
@@ -340,15 +456,7 @@ export default function AIRawScene() {
         )}
       </AnimatePresence>
 
-      <button
-        onClick={(event) => {
-          event.stopPropagation();
-          toggleAudio();
-        }}
-        className="fixed bottom-8 right-8 z-50 rounded-full border border-white/10 bg-black/25 p-3 backdrop-blur-md transition-all duration-300 hover:bg-black/40"
-      >
-        {isMuted ? <VolumeX className="h-5 w-5 text-white/60" /> : <Volume2 className="h-5 w-5 text-white/90" />}
-      </button>
+      
     </div>
   );
 }

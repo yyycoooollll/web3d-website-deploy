@@ -2,6 +2,8 @@
 
 import { useRef, useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
+import { motion, AnimatePresence } from 'motion/react'
+import gsap from 'gsap'
 import useSceneStore from '@/store/sceneStore'
 
 const Scene = dynamic(() => import('@/components/canvas/Scene'), { ssr: false })
@@ -12,6 +14,74 @@ const Layout = ({ children }) => {
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const textParallaxRef = useRef({ x: 0, y: 0 })
   const animationFrameRef = useRef(null)
+  const [showAudioSplash, setShowAudioSplash] = useState(true)
+  const [showMainContent, setShowMainContent] = useState(false)
+  const [whiteOverlay, setWhiteOverlay] = useState(0)
+  const bgmRef = useRef(null)
+
+  // Handle audio splash screen click
+  const handleAudioSplashClick = () => {
+    // Start BGM at volume 0, fade in to 0.5
+    try {
+      const bgm = new Audio('/bgm1.m4a')
+      bgm.loop = true
+      bgm.volume = 0
+      bgmRef.current = bgm
+
+      bgm.play()
+        .then(() => {
+          // BGM started successfully, fade in volume
+          gsap.to(bgm, { volume: 0.5, duration: 2, ease: 'power2.inOut' })
+        })
+        .catch(() => {
+          // Autoplay blocked, proceed anyway
+        })
+    } catch (e) {
+      // Ignore audio errors
+    }
+
+    // Fade to white and hide splash
+    const progressObj = { val: 0 }
+    gsap.to(progressObj, {
+      val: 1,
+      duration: 1.2,
+      ease: 'power2.inOut',
+      onUpdate() {
+        setWhiteOverlay(progressObj.val)
+      },
+      onComplete() {
+        setShowMainContent(true)
+        setShowAudioSplash(false)
+        // Fade out white overlay
+        const fadeOutObj = { val: 1 }
+        gsap.to(fadeOutObj, {
+          val: 0,
+          duration: 1.2,
+          ease: 'power2.inOut',
+          onUpdate() {
+            setWhiteOverlay(fadeOutObj.val)
+          },
+        })
+      },
+    })
+  }
+
+  // Cleanup BGM on unmount
+  useEffect(() => {
+    return () => {
+      if (bgmRef.current) {
+        try {
+          gsap.to(bgmRef.current, {
+            volume: 0.0,
+            duration: 1,
+            onComplete() {
+              bgmRef.current.pause()
+            },
+          })
+        } catch (e) {}
+      }
+    }
+  }, [])
 
   // 鼠标移动监听
   useEffect(() => {
@@ -41,20 +111,118 @@ const Layout = ({ children }) => {
         touchAction: 'auto',
       }}
     >
-      {children}
-      <Scene
-        onMapDissolveComplete={onMapDissolveComplete}
+      {/* Audio Splash Screen - Entry Point */}
+      <AnimatePresence>
+        {showAudioSplash && (
+          <motion.div
+            key="audio-splash"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.6 }}
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 9999,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'black',
+            }}
+          >
+            <button
+              onClick={handleAudioSplashClick}
+              style={{
+                position: 'relative',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                padding: 0,
+              }}
+              aria-label="Play audio"
+            >
+              <motion.div
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 1 }}
+                style={{
+                  textAlign: 'center',
+                }}
+              >
+                <p
+                  style={{
+                    fontSize: '16px',
+                    letterSpacing: '0.12em',
+                    color: 'rgba(255,255,255,0.6)',
+                    textTransform: 'uppercase',
+                    margin: 0,
+                    marginBottom: '8px',
+                  }}
+                >
+                  Click to play
+                </p>
+                <p
+                  style={{
+                    fontSize: '48px',
+                    fontStyle: 'italic',
+                    letterSpacing: '0.05em',
+                    color: '#ffffff',
+                    margin: 0,
+                  }}
+                >
+                  audio
+                </p>
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 0.3 }}
+                transition={{ duration: 1.5, repeat: Infinity }}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: '8px',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                }}
+              />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* White Fade Overlay */}
+      <motion.div
         style={{
           position: 'fixed',
           top: 0,
           left: 0,
-          width: '100vw',
-          height: '100vh',
+          right: 0,
+          bottom: 0,
+          zIndex: 9998,
+          backgroundColor: 'white',
+          opacity: whiteOverlay,
           pointerEvents: 'none',
         }}
-        eventSource={ref}
-        eventPrefix='client'
       />
+
+      {showMainContent && children}
+      {showMainContent && (
+        <Scene
+          onMapDissolveComplete={onMapDissolveComplete}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100vw',
+            height: '100vh',
+            pointerEvents: 'none',
+          }}
+          eventSource={ref}
+          eventPrefix='client'
+        />
+      )}
 
       {(sceneState === 'intro' || sceneState === 'map') && (
         <div

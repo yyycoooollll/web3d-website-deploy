@@ -15,23 +15,44 @@ const depthVertexShader = `
   varying float vDepth;
   varying float vFogDepth;
   varying vec2 vUv;  // 传递UV坐标用于边缘羽化
-  
+
+  uniform float uTransitionIn; // 入场进度 (0.0 - 1.0)
+
   void main() {
     vOpacity = aOpacity;
     vUv = aUv;  // 传递UV坐标
-    
-    // 计算屏幕空间坐标用于噪声采样
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    
-    // 固定的小锐利点大小 - 保留微弱的距离衰减（0.03倍率）来避免过度分散
+
+    // ========== 沙粒聚拢位移（Sand Gathering） ==========
+    // 基于UV生成稳定的伪随机噪声（多个维度）
+    float noise = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453);
+    float noise2 = fract(sin(dot(vUv, vec2(32.1234, 55.789))) * 12345.6789);
+    float noise3 = fract(sin(dot(vUv, vec2(78.5432, 23.456))) * 67890.1234);
+
+    // 在入场初期给每个粒子一个随机高度偏移（Y轴），随uTransitionIn快速衰减
+    vec3 displacedPos = position;
+    float t = clamp(uTransitionIn, 0.0, 1.0);
+    // Y轴：纵向下降（快速衰减）
+    displacedPos.y += noise * (1.0 - t) * 6.5;
+    // X轴：横向散落（增加混沌性）
+    displacedPos.x += (noise2 - 0.5) * (1.0 - t) * 4.2;
+    // Z轴：深度散落（增加体积感）
+    displacedPos.z += (noise3 - 0.5) * (1.0 - t) * 3.8;
+
+    // 计算视图空间位置
+    vec4 mvPosition = modelViewMatrix * vec4(displacedPos, 1.0);
+
+    // 距离衰减（保持原有风格）：避免远处过暗或过小
     float distanceAttenuation = 1.0 + (-mvPosition.z - 9.0) * 0.03;
-    gl_PointSize = 2.5 * distanceAttenuation;
-    
+
+    // ========== 粒子尺寸随入场进度增长 ==========
+    float sizeScale = mix(0.01, 1.0, clamp(uTransitionIn, 0.0, 1.0));
+    gl_PointSize = 2.5 * sizeScale * distanceAttenuation;
+
     gl_Position = projectionMatrix * mvPosition;
-    
+
     // 归一化的屏幕坐标 (0.0 - 1.0)
     vScreenPos = gl_Position.xy / gl_Position.w * 0.5 + 0.5;
-    
+
     // 记录两种深度值用于雾效应和背景剔除
     vDepth = -mvPosition.z / 100.0;
     vFogDepth = -mvPosition.z;  // 原始视图空间深度，用于手动雾化计算
@@ -142,6 +163,10 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }
   const [loadError, setLoadError] = useState(null);
   const materialRef = useRef(null);
   const dissolveProgressRef = useRef(0);
+  const transitionInRef = useRef(0);
+  const transitionTargetRef = useRef(1);
+  const transitionElapsedRef = useRef(0);
+  const transitionDurationRef = useRef(1.5); // 秒，平滑过渡时间（比原1.8s稍快，保持平缓）
 
   // ========== 暴露溶解方法给父组件 ==========
   useImperativeHandle(ref, () => ({
@@ -164,11 +189,16 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }
   }), []);
 
   useEffect(() => {
-    // ========== 新增：视频源改变时重置溶解进度 ==========
+    // ========== 新增：视频源改变时重置溶解进度和过渡状态 ==========
     dissolveProgressRef.current = 0;
+    transitionInRef.current = 0;
+    transitionElapsedRef.current = 0;
+    transitionTargetRef.current = 1;
+    transitionDurationRef.current = 1.5;
     if (materialRef.current) {
       materialRef.current.uniforms.uDissolveProgress.value = 0;
       materialRef.current.uniforms.uHasColorTexture.value = false;
+      materialRef.current.uniforms.uTransitionIn.value = 0;
     }
 
     const container = containerRef.current;
@@ -284,6 +314,7 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }
         uColorTexture: { value: null },
         uHasColorTexture: { value: false },
         uDissolveProgress: { value: 0.0 },
+        uTransitionIn: { value: 0.0 },
         // ========== 雾化参数 ==========
         uFogNear: { value: 10 },        // 雾化开始距离（从相机）
         uFogFar: { value: 50 },        // 雾化结束距离（完全雾化）
@@ -474,6 +505,7 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }
     window.addEventListener('resize', handleResize);
 
     let animationFrameId = 0;
+    const clock = new THREE.Clock();
 
     const renderFrame = () => {
       animationFrameId = window.requestAnimationFrame(renderFrame);
@@ -540,6 +572,18 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }
       points.rotation.y += ((pointerX * 0.14) - points.rotation.y) * 0.035;
       points.position.x += ((pointerX * 0.18) - points.position.x) * 0.025;
       points.position.y += ((-pointerY * 0.1) - points.position.y) * 0.025;
+
+      // ========== 更新入场过渡（平缓线性过渡） ==========
+      const delta = clock.getDelta();
+      transitionElapsedRef.current += delta;
+      const dur = Math.max(0.001, transitionDurationRef.current || 1.5);
+      // 平缓线性过渡，整体加快但保持平滑
+      const progress = Math.min(1, transitionElapsedRef.current / dur);
+      
+      transitionInRef.current = THREE.MathUtils.lerp(0, 1, progress);
+      if (materialRef.current && materialRef.current.uniforms && materialRef.current.uniforms.uTransitionIn) {
+        materialRef.current.uniforms.uTransitionIn.value = transitionInRef.current;
+      }
 
       renderer.render(scene, camera);
     };

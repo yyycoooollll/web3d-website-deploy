@@ -166,7 +166,8 @@ export default function AIRawScene() {
   }, [scene, isPrimaryDepthVideo]);
 
   useEffect(() => {
-    if (scene === 'depth' && isJimengDepthVideo) {
+    if (scene === 'depth' && isJimengDepthVideo && !isDepthTransitioning) {
+      // 12.5秒后自动切换（如果用户没有手动点击的话）
       const dissolveCompleteTimer = window.setTimeout(() => {
         setCurrentDepthVideo(VIDEO_DEPTH_VIDEO_SRC);
         setShowDepthText(false);
@@ -177,7 +178,7 @@ export default function AIRawScene() {
         window.clearTimeout(dissolveCompleteTimer);
       };
     }
-  }, [scene, isJimengDepthVideo]);
+  }, [scene, isJimengDepthVideo, isDepthTransitioning]);
 
   const advanceToVideoDepth = () => {
     if (!isJimengDepthVideo || isDepthTransitioning) return;
@@ -194,10 +195,11 @@ export default function AIRawScene() {
       window.clearTimeout(depthTransitionTimerRef.current);
     }
 
+    // 增加延迟至4秒，确保新的DepthVideoPointCloud有足够时间初始化和加载视频
     depthTransitionTimerRef.current = window.setTimeout(() => {
       setCurrentDepthVideo(VIDEO_DEPTH_VIDEO_SRC);
       setIsDepthTransitioning(false);
-    }, 3500);
+    }, 4000);
   };
 
   useEffect(() => {

@@ -5,12 +5,25 @@ import { AnimatePresence, motion } from 'motion/react';
 import gsap from 'gsap';
 import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
 
+const CIRCLE_DEPTH_PARAMS = {
+  fogNear: 26,
+  fogFar: 143,
+  fogDensity: 0.61,
+  depthCullMin: 0.15,
+  depthCullMax: 0.57,
+  edgeFeatherRange: 0.32,
+  enableDepthCull: false,
+  enableEdgeMask: true,
+};
+
 
 export default function AIRawScene() {
   const PRIMARY_DEPTH_VIDEO_SRC = '/depth/video1_vis.mp4';
   const JIMENG_DEPTH_VIDEO_SRC = '/depth/jimeng_vis.mp4';
   const VIDEO_DEPTH_VIDEO_SRC = '/depth/video-depth_vis.mp4';
   const VIDEO_COLOR_VIDEO_SRC = '/depth/video-color.mp4';
+  const CIRCLE_DEPTH_VIDEO_SRC = '/depth/circle_vis.mp4';
+  const CIRCLE_COLOR_VIDEO_SRC = '/depth/circle_src.mp4';
 
   const videoRef = useRef(null);
   const transitionTimerRef = useRef(null);
@@ -25,9 +38,14 @@ export default function AIRawScene() {
   const [showChapter1, setShowChapter1] = useState(false);
   const [showDepthText, setShowDepthText] = useState(false);
   const [showDepthText2, setShowDepthText2] = useState(false);
+  const [jimengTextStage, setJimengTextStage] = useState(0);
   const [videoError, setVideoError] = useState(null);
   const [currentDepthVideo, setCurrentDepthVideo] = useState(PRIMARY_DEPTH_VIDEO_SRC);
   const [isDepthTransitioning, setIsDepthTransitioning] = useState(false);
+  const jimengTextTimersRef = useRef([]);
+  const [videoDepthTextStage, setVideoDepthTextStage] = useState(0);
+  const [videoDepthNarrationFadeOut, setVideoDepthNarrationFadeOut] = useState(false);
+  const videoDepthTextTimersRef = useRef([]);
   const [depthParams] = useState({
     fogNear: 18,
     fogFar: 139,
@@ -48,10 +66,28 @@ export default function AIRawScene() {
     enableDepthCull: true,
     enableEdgeMask: true,
   });
+  const circleParams = CIRCLE_DEPTH_PARAMS;
 
   const isPrimaryDepthVideo = currentDepthVideo === PRIMARY_DEPTH_VIDEO_SRC;
   const isJimengDepthVideo = currentDepthVideo === JIMENG_DEPTH_VIDEO_SRC;
   const isVideoDepthVideo = currentDepthVideo === VIDEO_DEPTH_VIDEO_SRC;
+  const isCircleDepthVideo = currentDepthVideo === CIRCLE_DEPTH_VIDEO_SRC;
+
+  const clearJimengTextTimers = () => {
+    jimengTextTimersRef.current.forEach((timerId) => {
+      window.clearTimeout(timerId);
+    });
+    jimengTextTimersRef.current = [];
+  };
+
+  const clearVideoDepthTextTimers = () => {
+    videoDepthTextTimersRef.current.forEach((timerId) => {
+      window.clearTimeout(timerId);
+    });
+    videoDepthTextTimersRef.current = [];
+  };
+
+  const [narrationFadeOut, setNarrationFadeOut] = useState(false);
 
   useEffect(() => {
     const timer1 = window.setTimeout(() => {
@@ -83,7 +119,7 @@ export default function AIRawScene() {
       vid.play().catch(() => {
         // autoplay blocked; will require user interaction
       });
-    } catch (e) {}
+    } catch (e) { }
   }, []);
 
   // allow entering next only after one loop of the background video has completed
@@ -149,7 +185,7 @@ export default function AIRawScene() {
     };
   }, [scene, isPrimaryDepthVideo]);
 
-  
+
 
   useEffect(() => {
     if (scene === 'depth' && isPrimaryDepthVideo) {
@@ -166,19 +202,49 @@ export default function AIRawScene() {
   }, [scene, isPrimaryDepthVideo]);
 
   useEffect(() => {
-    if (scene === 'depth' && isJimengDepthVideo && !isDepthTransitioning) {
-      // 12.5秒后自动切换（如果用户没有手动点击的话）
-      const dissolveCompleteTimer = window.setTimeout(() => {
-        setCurrentDepthVideo(VIDEO_DEPTH_VIDEO_SRC);
-        setShowDepthText(false);
-        setShowDepthText2(false);
-      }, 12500);
-
-      return () => {
-        window.clearTimeout(dissolveCompleteTimer);
-      };
+    if (scene === 'depth' && isJimengDepthVideo) {
+      // jimeng 段只保留手动点击切换，不再自动跳到 video-depth
+      return;
     }
-  }, [scene, isJimengDepthVideo, isDepthTransitioning]);
+  }, [scene, isJimengDepthVideo]);
+
+  useEffect(() => {
+    // reset and prepare
+    clearJimengTextTimers();
+    setJimengTextStage(0);
+    setNarrationFadeOut(false);
+
+    if (scene !== 'depth' || !isJimengDepthVideo || isDepthTransitioning) {
+      return undefined;
+    }
+
+    // Sequence timings
+    const initialDelay = 2000; // before first line
+    const hold = 4500; // each sentence hold time (4.5s)
+    const fade = 800; // fade duration between lines
+
+    // Schedule: show line1 -> hide -> show line2 -> hide -> show final (persist)
+    const t0 = initialDelay;
+    const timers = [];
+
+    // show first line
+    timers.push(window.setTimeout(() => setJimengTextStage(1), t0));
+    // hide first line after hold
+    timers.push(window.setTimeout(() => setJimengTextStage(0), t0 + hold));
+    // show second line after fade
+    timers.push(window.setTimeout(() => setJimengTextStage(2), t0 + hold + fade));
+    // hide second line after its hold
+    timers.push(window.setTimeout(() => setJimengTextStage(0), t0 + hold + fade + hold));
+    // show final persistent line after fade
+    timers.push(window.setTimeout(() => setJimengTextStage(3), t0 + hold + fade + hold + fade));
+
+    jimengTextTimersRef.current = timers;
+
+    return () => {
+      clearJimengTextTimers();
+      setNarrationFadeOut(false);
+    };
+  }, [scene, isJimengDepthVideo, isDepthTransitioning, currentDepthVideo]);
 
   const advanceToVideoDepth = () => {
     if (!isJimengDepthVideo || isDepthTransitioning) return;
@@ -186,6 +252,10 @@ export default function AIRawScene() {
     setIsDepthTransitioning(true);
     setShowDepthText(false);
     setShowDepthText2(false);
+    clearJimengTextTimers();
+
+    // start fading out narration synchronized with dissolve (4s)
+    setNarrationFadeOut(true);
 
     if (depthVideoRef.current) {
       depthVideoRef.current.triggerDissolve();
@@ -195,10 +265,40 @@ export default function AIRawScene() {
       window.clearTimeout(depthTransitionTimerRef.current);
     }
 
-    // 增加延迟至4秒，确保新的DepthVideoPointCloud有足够时间初始化和加载视频
+    // 延迟 4 秒切换视频，同时在切换完成后彻底隐藏旁白并重置 fade 状态
     depthTransitionTimerRef.current = window.setTimeout(() => {
       setCurrentDepthVideo(VIDEO_DEPTH_VIDEO_SRC);
       setIsDepthTransitioning(false);
+      setJimengTextStage(0);
+      setNarrationFadeOut(false);
+    }, 4000);
+  };
+
+  const advanceToCircle = () => {
+    if (!isVideoDepthVideo || isDepthTransitioning) return;
+
+    setIsDepthTransitioning(true);
+    setShowDepthText(false);
+    setShowDepthText2(false);
+    clearVideoDepthTextTimers();
+
+    // start fading out video-depth narration synchronized with dissolve (4s)
+    setVideoDepthNarrationFadeOut(true);
+
+    if (depthVideoRef.current) {
+      depthVideoRef.current.triggerDissolve();
+    }
+
+    if (depthTransitionTimerRef.current !== null) {
+      window.clearTimeout(depthTransitionTimerRef.current);
+    }
+
+    // 延迟 4 秒切换视频，同时在切换完成后彻底隐藏旁白并重置 fade 状态
+    depthTransitionTimerRef.current = window.setTimeout(() => {
+      setCurrentDepthVideo(CIRCLE_DEPTH_VIDEO_SRC);
+      setIsDepthTransitioning(false);
+      setVideoDepthTextStage(0);
+      setVideoDepthNarrationFadeOut(false);
     }, 4000);
   };
 
@@ -218,6 +318,52 @@ export default function AIRawScene() {
     }
   }, [scene, isJimengDepthVideo, jimengParams]);
 
+  useEffect(() => {
+    // Reset and prepare video-depth text sequence
+    clearVideoDepthTextTimers();
+    setVideoDepthTextStage(0);
+    setVideoDepthNarrationFadeOut(false);
+
+    if (scene !== 'depth' || !isVideoDepthVideo || isDepthTransitioning) {
+      return undefined;
+    }
+
+    // Sequence timings (similar to jimeng)
+    const initialDelay = 2000; // before first line
+    const hold1 = 4000; // first sentence hold time (4s)
+    const hold2 = 3000; // second sentence hold time (3s)
+    const fade = 800; // fade duration between lines
+
+    const t0 = initialDelay;
+    const timers = [];
+
+    // show first line
+    timers.push(window.setTimeout(() => setVideoDepthTextStage(1), t0));
+    // hide first line after hold
+    timers.push(window.setTimeout(() => setVideoDepthTextStage(0), t0 + hold1));
+    // show second line after fade
+    timers.push(window.setTimeout(() => setVideoDepthTextStage(2), t0 + hold1 + fade));
+    // hide second line after its hold
+    timers.push(window.setTimeout(() => setVideoDepthTextStage(0), t0 + hold1 + fade + hold2));
+    // show final persistent line after fade
+    timers.push(window.setTimeout(() => setVideoDepthTextStage(3), t0 + hold1 + fade + hold2 + fade));
+
+    videoDepthTextTimersRef.current = timers;
+
+    return () => {
+      clearVideoDepthTextTimers();
+      setVideoDepthNarrationFadeOut(false);
+    };
+  }, [scene, isVideoDepthVideo, isDepthTransitioning]);
+
+  useEffect(() => {
+    if (scene !== 'depth' || !isCircleDepthVideo) return;
+
+    if (typeof window !== 'undefined' && typeof window.setDepthCloudParams === 'function') {
+      window.setDepthCloudParams(circleParams);
+    }
+  }, [scene, isCircleDepthVideo, circleParams]);
+
   const startTransition = () => {
     if (scene !== 'intro') return;
     // require one full loop of the intro video before allowing enter
@@ -228,7 +374,7 @@ export default function AIRawScene() {
       try {
         videoRef.current.muted = true;
         videoRef.current.pause();
-      } catch (e) {}
+      } catch (e) { }
     }
     transitionTimerRef.current = window.setTimeout(() => {
       setScene('depth');
@@ -354,7 +500,11 @@ export default function AIRawScene() {
             <DepthVideoPointCloud
               ref={depthVideoRef}
               src={depthVideoSrc}
-              colorSrc={isVideoDepthVideo ? VIDEO_COLOR_VIDEO_SRC : null}
+              colorSrc={
+                isVideoDepthVideo ? VIDEO_COLOR_VIDEO_SRC :
+                isCircleDepthVideo ? CIRCLE_COLOR_VIDEO_SRC :
+                null
+              }
             />
 
 
@@ -365,6 +515,106 @@ export default function AIRawScene() {
                 aria-label="Advance to video-depth scene"
                 className="absolute inset-0 z-30 cursor-pointer bg-transparent"
               />
+            )}
+
+            {isVideoDepthVideo && !isDepthTransitioning && (
+              <button
+                onClick={advanceToCircle}
+                aria-label="Advance to circle scene"
+                className="absolute inset-0 z-30 cursor-pointer bg-transparent"
+              />
+            )}
+
+            {isJimengDepthVideo && scene === 'depth' && (
+              <>
+                {/* Jimeng narration: sequential, non-overlapping, final persistent with hint */}
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{
+                    opacity: narrationFadeOut ? 0 : (jimengTextStage === 1 ? 1 : 0),
+                    y: narrationFadeOut ? 18 : (jimengTextStage === 1 ? 0 : 18),
+                  }}
+                  transition={narrationFadeOut ? { duration: 4.0, ease: 'easeInOut' } : { duration: 1.05, ease: 'easeOut' }}
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+                >
+                  <p
+                    style={{
+                      fontFamily: 'ZiYueYingYinSong, serif',
+                      fontSize: '34px',
+                      color: '#ffffff',
+                      maxWidth: '80%',
+                      lineHeight: 1.6,
+                      letterSpacing: '0.03em',
+                      fontStyle: 'italic',
+                    }}
+                  >
+                    客家人信奉的神明无法单一
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{
+                    opacity: narrationFadeOut ? 0 : (jimengTextStage === 2 ? 1 : 0),
+                    y: narrationFadeOut ? 18 : (jimengTextStage === 2 ? 0 : 18),
+                  }}
+                  transition={narrationFadeOut ? { duration: 4.0, ease: 'easeInOut' } : { duration: 1.05, ease: 'easeOut' }}
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+                >
+                  <p
+                    style={{
+                      fontFamily: 'ZiYueYingYinSong, serif',
+                      fontSize: '34px',
+                      color: '#ffffff',
+                      maxWidth: '80%',
+                      lineHeight: 1.6,
+                      letterSpacing: '0.03em',
+                      fontStyle: 'italic',
+                    }}
+                  >
+                    石头公、井头伯公、灶下伯公
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{
+                    opacity: narrationFadeOut ? 0 : (jimengTextStage === 3 ? 1 : 0),
+                    y: narrationFadeOut ? 18 : (jimengTextStage === 3 ? 0 : 18),
+                  }}
+                  transition={narrationFadeOut ? { duration: 4.0, ease: 'easeInOut' } : { duration: 1.05, ease: 'easeOut' }}
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+                >
+                  <div className="flex flex-col items-center text-center">
+                    <p
+                      style={{
+                        fontFamily: 'ZiYueYingYinSong, serif',
+                        fontSize: '34px',
+                        color: '#ffffff',
+                        maxWidth: '80%',
+                        lineHeight: 1.6,
+                        letterSpacing: '0.03em',
+                        fontStyle: 'italic',
+                        textAlign: 'center',
+                      }}
+                    >
+                      他们认为土地的每一个角落都有神灵镇守
+                    </p>
+                    <p
+                      style={{
+                        fontFamily: 'ZiYueYingYinSong, serif',
+                        fontSize: '14px',
+                        color: '#ffffff',
+                        marginTop: '8px',
+                        opacity: 0.86,
+                        textAlign: 'center',
+                      }}
+                    >
+                      点击继续
+                    </p>
+                  </div>
+                </motion.div>
+              </>
             )}
 
             <motion.div
@@ -415,6 +665,100 @@ export default function AIRawScene() {
               </p>
             </motion.div>
 
+            {isVideoDepthVideo && (
+              <>
+                {/* Video-depth narration: sequential, non-overlapping, final persistent with hint */}
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{
+                    opacity: videoDepthNarrationFadeOut ? 0 : (videoDepthTextStage === 1 ? 1 : 0),
+                    y: videoDepthNarrationFadeOut ? 18 : (videoDepthTextStage === 1 ? 0 : 18),
+                  }}
+                  transition={videoDepthNarrationFadeOut ? { duration: 4.0, ease: 'easeInOut' } : { duration: 1.05, ease: 'easeOut' }}
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+                >
+                  <p
+                    style={{
+                      fontFamily: 'ZiYueYingYinSong, serif',
+                      fontSize: '34px',
+                      color: '#ffffff',
+                      maxWidth: '80%',
+                      lineHeight: 1.6,
+                      letterSpacing: '0.03em',
+                      fontStyle: 'italic',
+                    }}
+                  >
+                    历史上，他们辗转迁徙多次，一路要穿越险峻山地，面对天灾、瘴气与瘟疫的威胁
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{
+                    opacity: videoDepthNarrationFadeOut ? 0 : (videoDepthTextStage === 2 ? 1 : 0),
+                    y: videoDepthNarrationFadeOut ? 18 : (videoDepthTextStage === 2 ? 0 : 18),
+                  }}
+                  transition={videoDepthNarrationFadeOut ? { duration: 4.0, ease: 'easeInOut' } : { duration: 1.05, ease: 'easeOut' }}
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+                >
+                  <p
+                    style={{
+                      fontFamily: 'ZiYueYingYinSong, serif',
+                      fontSize: '34px',
+                      color: '#ffffff',
+                      maxWidth: '80%',
+                      lineHeight: 1.6,
+                      letterSpacing: '0.03em',
+                      fontStyle: 'italic',
+                    }}
+                  >
+                    哪怕没有具体的神像，只需向天公许愿
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{
+                    opacity: videoDepthNarrationFadeOut ? 0 : (videoDepthTextStage === 3 ? 1 : 0),
+                    y: videoDepthNarrationFadeOut ? 18 : (videoDepthTextStage === 3 ? 0 : 18),
+                  }}
+                  transition={videoDepthNarrationFadeOut ? { duration: 4.0, ease: 'easeInOut' } : { duration: 1.05, ease: 'easeOut' }}
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+                >
+                  <div className="flex flex-col items-center text-center">
+                    <p
+                      style={{
+                        fontFamily: 'ZiYueYingYinSong, serif',
+                        fontSize: '34px',
+                        color: '#ffffff',
+                        maxWidth: '80%',
+                        lineHeight: 1.6,
+                        letterSpacing: '0.03em',
+                        fontStyle: 'italic',
+                        textAlign: 'center',
+                      }}
+                    >
+                      便可消解内心惶惑，求得心神安宁平和
+                    </p>
+                    <p
+                      style={{
+                        fontFamily: 'ZiYueYingYinSong, serif',
+                        fontSize: '14px',
+                        color: '#ffffff',
+                        marginTop: '8px',
+                        opacity: 0.86,
+                        textAlign: 'center',
+                      }}
+                    >
+                      点击继续
+                    </p>
+                  </div>
+                </motion.div>
+              </>
+            )}
+
+            {/* Circle 参数已固定，不再显示调参面板 */}
+
 
           </motion.div>
         )}
@@ -458,7 +802,7 @@ export default function AIRawScene() {
         )}
       </AnimatePresence>
 
-      
+
     </div>
   );
 }

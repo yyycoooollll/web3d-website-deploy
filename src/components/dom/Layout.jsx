@@ -155,6 +155,7 @@ const Layout = ({ children }) => {
                 <p
                   style={{
                     fontSize: '16px',
+                    fontFamily: 'ZiYueYingYinSong, serif',
                     letterSpacing: '0.12em',
                     color: 'rgba(255,255,255,0.6)',
                     textTransform: 'uppercase',
@@ -167,6 +168,7 @@ const Layout = ({ children }) => {
                 <p
                   style={{
                     fontSize: '48px',
+                    fontFamily: 'ZiYueYingYinSong, serif',
                     fontStyle: 'italic',
                     letterSpacing: '0.05em',
                     color: '#ffffff',

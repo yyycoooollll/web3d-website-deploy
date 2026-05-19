@@ -46,6 +46,37 @@ export default function AIRawScene() {
   const [videoDepthTextStage, setVideoDepthTextStage] = useState(0);
   const [videoDepthNarrationFadeOut, setVideoDepthNarrationFadeOut] = useState(false);
   const videoDepthTextTimersRef = useRef([]);
+  const [circleTextStage, setCircleTextStage] = useState(0);
+  const [circleNarrationFadeOut, setCircleNarrationFadeOut] = useState(false);
+  const circleTextTimersRef = useRef([]);
+  const circleDissolveTimerRef = useRef(null);
+
+  // 当 circle 第二句出现后 2 秒触发深度视频的粒子溶解效果
+  useEffect(() => {
+    if (circleDissolveTimerRef.current !== null) {
+      window.clearTimeout(circleDissolveTimerRef.current);
+      circleDissolveTimerRef.current = null;
+    }
+
+    if (circleTextStage === 2) {
+      circleDissolveTimerRef.current = window.setTimeout(() => {
+        if (depthVideoRef.current && typeof depthVideoRef.current.triggerDissolve === 'function') {
+          try {
+            depthVideoRef.current.triggerDissolve();
+          } catch (e) {
+            // 忽略调用错误
+          }
+        }
+      }, 2000);
+    }
+
+    return () => {
+      if (circleDissolveTimerRef.current !== null) {
+        window.clearTimeout(circleDissolveTimerRef.current);
+        circleDissolveTimerRef.current = null;
+      }
+    };
+  }, [circleTextStage]);
   const [depthParams] = useState({
     fogNear: 18,
     fogFar: 139,
@@ -357,6 +388,48 @@ export default function AIRawScene() {
   }, [scene, isVideoDepthVideo, isDepthTransitioning]);
 
   useEffect(() => {
+    // Reset and prepare circle text sequence
+    circleTextTimersRef.current.forEach((t) => window.clearTimeout(t));
+    circleTextTimersRef.current = [];
+    if (circleDissolveTimerRef.current !== null) {
+      window.clearTimeout(circleDissolveTimerRef.current);
+      circleDissolveTimerRef.current = null;
+    }
+    setCircleTextStage(0);
+    setCircleNarrationFadeOut(false);
+
+    if (scene !== 'depth' || !isCircleDepthVideo || isDepthTransitioning) {
+      return undefined;
+    }
+
+    const initialDelay = 3000; // 3s before first line
+    const hold = 4000; // show first line for 4s
+    const fade = 800; // fade duration
+
+    const t0 = initialDelay;
+    const timers = [];
+
+    // show first line
+    timers.push(window.setTimeout(() => setCircleTextStage(1), t0));
+    // hide first line after hold
+    timers.push(window.setTimeout(() => setCircleTextStage(0), t0 + hold));
+    // show second line after fade
+    timers.push(window.setTimeout(() => setCircleTextStage(2), t0 + hold + fade));
+
+    circleTextTimersRef.current = timers;
+
+    return () => {
+      circleTextTimersRef.current.forEach((t) => window.clearTimeout(t));
+      circleTextTimersRef.current = [];
+      if (circleDissolveTimerRef.current !== null) {
+        window.clearTimeout(circleDissolveTimerRef.current);
+        circleDissolveTimerRef.current = null;
+      }
+      setCircleNarrationFadeOut(false);
+    };
+  }, [scene, isCircleDepthVideo, isDepthTransitioning]);
+
+  useEffect(() => {
     if (scene !== 'depth' || !isCircleDepthVideo) return;
 
     if (typeof window !== 'undefined' && typeof window.setDepthCloudParams === 'function') {
@@ -470,11 +543,11 @@ export default function AIRawScene() {
           className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-6 text-center"
         >
           <div>
-            <p className="text-[11px] uppercase tracking-[0.38em] text-white/72 md:text-xs">Segment 01</p>
+            <p className="text-[11px] uppercase tracking-[0.38em] text-white md:text-xs">Segment 01</p>
             <h1 className="mt-4 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
               Chapter 1
             </h1>
-            <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white/72 md:text-[13px]">
+            <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
               story preface
             </p>
           </div>
@@ -500,6 +573,7 @@ export default function AIRawScene() {
             <DepthVideoPointCloud
               ref={depthVideoRef}
               src={depthVideoSrc}
+              useParticleDissolve={isCircleDepthVideo}
               colorSrc={
                 isVideoDepthVideo ? VIDEO_COLOR_VIDEO_SRC :
                 isCircleDepthVideo ? CIRCLE_COLOR_VIDEO_SRC :
@@ -751,6 +825,61 @@ export default function AIRawScene() {
                       }}
                     >
                       点击继续
+                    </p>
+                  </div>
+                </motion.div>
+              </>
+            )}
+
+            {isCircleDepthVideo && (
+              <>
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{
+                    opacity: circleNarrationFadeOut ? 0 : (circleTextStage === 1 ? 1 : 0),
+                    y: circleNarrationFadeOut ? 18 : (circleTextStage === 1 ? 0 : 18),
+                  }}
+                  transition={circleNarrationFadeOut ? { duration: 4.0, ease: 'easeInOut' } : { duration: 1.05, ease: 'easeOut' }}
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+                >
+                  <p
+                    style={{
+                      fontFamily: 'ZiYueYingYinSong, serif',
+                      fontSize: '34px',
+                      color: '#ffffff',
+                      maxWidth: '80%',
+                      lineHeight: 1.6,
+                      letterSpacing: '0.03em',
+                      fontStyle: 'italic',
+                    }}
+                  >
+                    客家人的信仰，最初就萌芽于这种对生存的渴望
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{
+                    opacity: circleNarrationFadeOut ? 0 : (circleTextStage === 2 ? 1 : 0),
+                    y: circleNarrationFadeOut ? 18 : (circleTextStage === 2 ? 0 : 18),
+                  }}
+                  transition={circleNarrationFadeOut ? { duration: 4.0, ease: 'easeInOut' } : { duration: 1.05, ease: 'easeOut' }}
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
+                >
+                  <div className="flex flex-col items-center text-center">
+                    <p
+                      style={{
+                        fontFamily: 'ZiYueYingYinSong, serif',
+                        fontSize: '34px',
+                        color: '#ffffff',
+                        maxWidth: '80%',
+                        lineHeight: 1.6,
+                        letterSpacing: '0.03em',
+                        fontStyle: 'italic',
+                        textAlign: 'center',
+                      }}
+                    >
+                      而我的奶奶，正是这片信仰历史中的一位亲历者，一名神婆。
                     </p>
                   </div>
                 </motion.div>

@@ -17,6 +17,8 @@ const depthVertexShader = `
   varying vec2 vUv;  // 传递UV坐标用于边缘羽化
 
   uniform float uTransitionIn; // 入场进度 (0.0 - 1.0)
+  uniform float uDissolveProgress; // 溶解进度（0.0 - 1.0）
+  uniform bool uUseParticleDissolve; // 仅 circle_src.mp4 使用粒子散开
 
   void main() {
     vOpacity = aOpacity;
@@ -56,6 +58,31 @@ const depthVertexShader = `
     // 记录两种深度值用于雾效应和背景剔除
     vDepth = -mvPosition.z / 100.0;
     vFogDepth = -mvPosition.z;  // 原始视图空间深度，用于手动雾化计算
+
+    // ========== 粒子散开（仅 circle_src.mp4） ==========
+    // 基于 uDissolveProgress 推进粒子位移，使其向外散开并带有随机抖动
+    float d = clamp(uDissolveProgress, 0.0, 1.0);
+    if (uUseParticleDissolve && d > 0.0) {
+      // 以 UV 中心为基准生成方向
+      vec2 center = vUv - vec2(0.5);
+      float dist = length(center) + 0.0001;
+      vec3 dir = normalize(vec3(center, 0.2));
+
+      // 随机幅度基于噪声，保持每个粒子差异
+      float rand = noise * 1.8 + noise2 * 0.6 + noise3 * 0.4;
+      float spread = mix(1.0, 6.5, d) * rand;
+
+      displacedPos += dir * spread * d;
+      // 随着散开，适当缩小点尺寸
+      float sizeScaleD = mix(1.0, 0.25, d);
+      gl_PointSize *= sizeScaleD;
+      // 更新 mvPosition（再次计算）
+      mvPosition = modelViewMatrix * vec4(displacedPos, 1.0);
+      gl_Position = projectionMatrix * mvPosition;
+      vScreenPos = gl_Position.xy / gl_Position.w * 0.5 + 0.5;
+      vDepth = -mvPosition.z / 100.0;
+      vFogDepth = -mvPosition.z;
+    }
   }
 `;
 
@@ -115,27 +142,19 @@ const depthFragmentShader = `
     // ========== 保留方形像素点，不做圆形裁切 ==========
     // 让像素点直接使用 gl_PointCoord，产生方形的重叠融合效果
     
-    // ========== 平滑的噪声溶解效果 ==========
+    // ========== 溶解效果：恢复原来的噪声溶解 ==========
     float noiseVal = texture2D(uNoiseTexture, vScreenPos).r;
     float dissolve = uDissolveProgress;
-    
-    // 使用范围更宽的smoothstep实现烟雾般的平滑过渡
     float dissolveAlpha = 1.0;
     if (dissolve > 0.0) {
-      // 生成基于噪声的阈值
       float threshold = dissolve + (noiseVal - 0.5) * 0.3;
-      // 使用更宽的过渡区间 (0.15) 创建烟雾效果
       dissolveAlpha = smoothstep(threshold - 0.15, threshold + 0.15, noiseVal);
     }
     
-    // ========== 边缘发光效果 ==========
+    // ========== 边缘发光效果（简化） ==========
     float edgeBurn = 0.0;
-    if (dissolve > 0.0 && dissolveAlpha > 0.0) {
-      float edgeDistance = abs(noiseVal - (dissolve + (noiseVal - 0.5) * 0.3));
-      edgeBurn = smoothstep(0.15, 0.0, edgeDistance) * 0.3;
-    }
     
-    // ========== 最终合成 - 方形像素 + 噪声溶解 + 边缘羽化 ==========
+    // ========== 最终合成 - 方形像素 + 粒子散开淡出 + 边缘羽化 ==========
     float finalAlpha = vOpacity * dissolveAlpha * edgeAlpha;  // 乘以边缘遮罩
     vec3 finalColor;
     if (uHasColorTexture) {
@@ -158,7 +177,7 @@ const depthFragmentShader = `
   }
 `;
 
-export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }, ref) {
+export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, useParticleDissolve = false }, ref) {
   const containerRef = useRef(null);
   const [loadError, setLoadError] = useState(null);
   const materialRef = useRef(null);
@@ -198,6 +217,9 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }
     if (materialRef.current) {
       materialRef.current.uniforms.uDissolveProgress.value = 0;
       materialRef.current.uniforms.uHasColorTexture.value = false;
+      if (materialRef.current.uniforms.uUseParticleDissolve !== undefined) {
+        materialRef.current.uniforms.uUseParticleDissolve.value = useParticleDissolve;
+      }
       materialRef.current.uniforms.uTransitionIn.value = 0;
     }
 
@@ -314,6 +336,7 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }
         uColorTexture: { value: null },
         uHasColorTexture: { value: false },
         uDissolveProgress: { value: 0.0 },
+        uUseParticleDissolve: { value: useParticleDissolve },
         uTransitionIn: { value: 0.0 },
         // ========== 雾化参数 ==========
         uFogNear: { value: 10 },        // 雾化开始距离（从相机）
@@ -334,6 +357,8 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }
     });
 
     materialRef.current = material;
+    // 暴露材质到 window 便于调试（不会影响生产逻辑）
+    if (typeof window !== 'undefined') window.__depthMaterial = materialRef.current;
 
     // ========== 暴露材质参数调节接口（全局可访问） ==========
     // 统一调节所有材质参数：雾化、深度剔除、UV边缘遮罩
@@ -619,7 +644,7 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null }
         container.removeChild(renderer.domElement);
       }
     };
-  }, [src, colorSrc]);
+  }, [src, colorSrc, useParticleDissolve]);
 
   return (
     <div className="relative h-full w-full">

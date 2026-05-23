@@ -78,7 +78,7 @@ const Layout = ({ children }) => {
               bgmRef.current.pause()
             },
           })
-        } catch (e) {}
+        } catch (e) { }
       }
     }
   }, [])

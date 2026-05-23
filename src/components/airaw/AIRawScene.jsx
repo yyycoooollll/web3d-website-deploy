@@ -576,8 +576,8 @@ export default function AIRawScene() {
               useParticleDissolve={isCircleDepthVideo}
               colorSrc={
                 isVideoDepthVideo ? VIDEO_COLOR_VIDEO_SRC :
-                isCircleDepthVideo ? CIRCLE_COLOR_VIDEO_SRC :
-                null
+                  isCircleDepthVideo ? CIRCLE_COLOR_VIDEO_SRC :
+                    null
               }
             />
 

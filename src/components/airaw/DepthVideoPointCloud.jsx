@@ -319,7 +319,7 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, 
       texture.magFilter = THREE.LinearFilter;
       texture.minFilter = THREE.LinearMipMapLinearFilter;
       texture.needsUpdate = true;
-      
+
       noiseTexture = texture;
       if (materialRef.current) {
         materialRef.current.uniforms.uNoiseTexture.value = texture;
@@ -604,7 +604,7 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, 
       const dur = Math.max(0.001, transitionDurationRef.current || 1.5);
       // 平缓线性过渡，整体加快但保持平滑
       const progress = Math.min(1, transitionElapsedRef.current / dur);
-      
+
       transitionInRef.current = THREE.MathUtils.lerp(0, 1, progress);
       if (materialRef.current && materialRef.current.uniforms && materialRef.current.uniforms.uTransitionIn) {
         materialRef.current.uniforms.uTransitionIn.value = transitionInRef.current;

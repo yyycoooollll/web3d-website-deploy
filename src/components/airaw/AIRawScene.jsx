@@ -502,8 +502,8 @@ export default function AIRawScene() {
               src={depthVideoSrc}
               colorSrc={
                 isVideoDepthVideo ? VIDEO_COLOR_VIDEO_SRC :
-                isCircleDepthVideo ? CIRCLE_COLOR_VIDEO_SRC :
-                null
+                  isCircleDepthVideo ? CIRCLE_COLOR_VIDEO_SRC :
+                    null
               }
             />
 

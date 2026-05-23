@@ -18,9 +18,16 @@ const Layout = ({ children }) => {
   const [showMainContent, setShowMainContent] = useState(false)
   const [whiteOverlay, setWhiteOverlay] = useState(0)
   const bgmRef = useRef(null)
+  const hasStartedRef = useRef(false)
 
   // Handle audio splash screen click
   const handleAudioSplashClick = () => {
+    if (hasStartedRef.current) return
+    hasStartedRef.current = true
+    setShowMainContent(true)
+    setShowAudioSplash(false)
+    setWhiteOverlay(0)
+
     // Start BGM at volume 0, fade in to 0.5
     try {
       const bgm = new Audio('/bgm1.m4a')
@@ -39,31 +46,6 @@ const Layout = ({ children }) => {
     } catch (e) {
       // Ignore audio errors
     }
-
-    // Fade to white and hide splash
-    const progressObj = { val: 0 }
-    gsap.to(progressObj, {
-      val: 1,
-      duration: 1.2,
-      ease: 'power2.inOut',
-      onUpdate() {
-        setWhiteOverlay(progressObj.val)
-      },
-      onComplete() {
-        setShowMainContent(true)
-        setShowAudioSplash(false)
-        // Fade out white overlay
-        const fadeOutObj = { val: 1 }
-        gsap.to(fadeOutObj, {
-          val: 0,
-          duration: 1.2,
-          ease: 'power2.inOut',
-          onUpdate() {
-            setWhiteOverlay(fadeOutObj.val)
-          },
-        })
-      },
-    })
   }
 
   // Cleanup BGM on unmount
@@ -116,10 +98,12 @@ const Layout = ({ children }) => {
         {showAudioSplash && (
           <motion.div
             key="audio-splash"
-            initial={{ opacity: 0 }}
+            initial={false}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.6 }}
+            onClick={handleAudioSplashClick}
+            onPointerUp={handleAudioSplashClick}
             style={{
               position: 'fixed',
               top: 0,
@@ -141,11 +125,16 @@ const Layout = ({ children }) => {
                 border: 'none',
                 cursor: 'pointer',
                 padding: 0,
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
               aria-label="Play audio"
             >
               <motion.div
-                initial={{ opacity: 0, y: -20 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 1 }}
                 style={{

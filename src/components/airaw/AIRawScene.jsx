@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import gsap from 'gsap';
 import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
+import GLBWalkScene from '@/components/airaw/GLBWalkScene';
 
 const CIRCLE_DEPTH_PARAMS = {
   fogNear: 26,
@@ -50,6 +51,8 @@ export default function AIRawScene() {
   const [circleNarrationFadeOut, setCircleNarrationFadeOut] = useState(false);
   const circleTextTimersRef = useRef([]);
   const circleDissolveTimerRef = useRef(null);
+  const [isGlbSceneReady, setIsGlbSceneReady] = useState(false);
+  const [showChapter2, setShowChapter2] = useState(false);
 
   // 当 circle 第二句出现后 2 秒触发深度视频的粒子溶解效果
   useEffect(() => {
@@ -429,14 +432,6 @@ export default function AIRawScene() {
     };
   }, [scene, isCircleDepthVideo, isDepthTransitioning]);
 
-  useEffect(() => {
-    if (scene !== 'depth' || !isCircleDepthVideo) return;
-
-    if (typeof window !== 'undefined' && typeof window.setDepthCloudParams === 'function') {
-      window.setDepthCloudParams(circleParams);
-    }
-  }, [scene, isCircleDepthVideo, circleParams]);
-
   const startTransition = () => {
     if (scene !== 'intro') return;
     // require one full loop of the intro video before allowing enter
@@ -452,6 +447,28 @@ export default function AIRawScene() {
     transitionTimerRef.current = window.setTimeout(() => {
       setScene('depth');
     }, 1200);
+  };
+
+  const enterGlbScene = () => {
+    if (!isCircleDepthVideo || isDepthTransitioning || !showChapter2) return;
+    setIsDepthTransitioning(true);
+    setScene('glb');
+
+    if (depthTransitionTimerRef.current !== null) {
+      window.clearTimeout(depthTransitionTimerRef.current);
+    }
+
+    depthTransitionTimerRef.current = window.setTimeout(() => {
+      setShowChapter2(false);
+      setIsDepthTransitioning(false);
+      setCircleTextStage(0);
+      setCircleNarrationFadeOut(false);
+    }, 650);
+  };
+
+  const openChapter2 = () => {
+    if (!isCircleDepthVideo || isDepthTransitioning || showChapter2) return;
+    setShowChapter2(true);
   };
 
   const videoSrc = '/demo1.mp4';
@@ -473,6 +490,7 @@ export default function AIRawScene() {
   };
 
   const isDepthMounted = scene === 'transition' || scene === 'depth';
+  const isGlbMounted = isGlbSceneReady || scene === 'glb';
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-black">
@@ -598,6 +616,45 @@ export default function AIRawScene() {
                 className="absolute inset-0 z-30 cursor-pointer bg-transparent"
               />
             )}
+
+            {isCircleDepthVideo && circleTextStage === 2 && !isDepthTransitioning && (
+              <button
+                onClick={openChapter2}
+                aria-label="Open chapter 2"
+                className="absolute inset-0 z-30 cursor-pointer bg-transparent"
+              />
+            )}
+
+            <AnimatePresence>
+              {showChapter2 && (
+                <motion.button
+                  type="button"
+                  onClick={enterGlbScene}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.65, ease: 'easeInOut' }}
+                  aria-label="Continue to shrine room scene"
+                  className="absolute inset-0 z-40 flex cursor-pointer items-center justify-center bg-black px-6 text-center"
+                >
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.38em] text-white md:text-xs">Segment 02</p>
+                    <h1 className="mt-4 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+                      Chapter 2
+                    </h1>
+                    <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
+                      wounded healer
+                    </p>
+                    <p className="mt-2 text-[12px] tracking-[0.28em] text-white md:text-[13px]">
+                      受伤的医者
+                    </p>
+                    <p className="mt-8 text-[10px] uppercase tracking-[0.4em] text-white/70 md:text-[11px]">
+                      click to continue
+                    </p>
+                  </div>
+                </motion.button>
+              )}
+            </AnimatePresence>
 
             {isJimengDepthVideo && scene === 'depth' && (
               <>
@@ -889,6 +946,21 @@ export default function AIRawScene() {
             {/* Circle 参数已固定，不再显示调参面板 */}
 
 
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isGlbMounted && (
+          <motion.div
+            key="glb-walk-scene"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: scene === 'glb' ? 1 : 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.85, ease: 'easeInOut' }}
+            className="absolute inset-0 z-30 bg-black"
+          >
+            <GLBWalkScene />
           </motion.div>
         )}
       </AnimatePresence>

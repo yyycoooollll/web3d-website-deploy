@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { motion, AnimatePresence } from 'motion/react'
 import gsap from 'gsap'
@@ -10,6 +11,7 @@ const Scene = dynamic(() => import('@/components/canvas/Scene'), { ssr: false })
 
 const Layout = ({ children }) => {
   const ref = useRef()
+  const pathname = usePathname()
   const { sceneState, showClickTip, whiteScreenOpacity, onMapDissolveComplete } = useSceneStore()
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const textParallaxRef = useRef({ x: 0, y: 0 })
@@ -19,6 +21,13 @@ const Layout = ({ children }) => {
   const [whiteOverlay, setWhiteOverlay] = useState(0)
   const bgmRef = useRef(null)
   const hasStartedRef = useRef(false)
+
+  // 判断是否为测试路由，不显示默认 Scene
+  const isTestRoute = pathname?.includes('/test-') || pathname?.includes('/direct-splat') || pathname?.includes('/pure-splat') || pathname?.includes('/splat-demo')
+
+  useEffect(() => {
+    console.log('[Layout] Pathname:', pathname, 'isTestRoute:', isTestRoute);
+  }, [pathname, isTestRoute])
 
   // Handle audio splash screen click
   const handleAudioSplashClick = () => {
@@ -199,7 +208,7 @@ const Layout = ({ children }) => {
       />
 
       {showMainContent && children}
-      {showMainContent && (
+      {showMainContent && !isTestRoute && (
         <Scene
           onMapDissolveComplete={onMapDissolveComplete}
           style={{
@@ -208,11 +217,16 @@ const Layout = ({ children }) => {
             left: 0,
             width: '100vw',
             height: '100vh',
-            pointerEvents: 'none',
+            pointerEvents: 'auto',
           }}
           eventSource={ref}
           eventPrefix='client'
         />
+      )}
+      {showMainContent && isTestRoute && (
+        <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1 }}>
+          {children}
+        </div>
       )}
 
       {(sceneState === 'intro' || sceneState === 'map') && (

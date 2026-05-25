@@ -261,7 +261,13 @@ const IntroText = forwardRef(({ position = [0, 0, 0], ...props }, ref) => {
                 />
             </mesh>
 
-            <group ref={groupRef} position={position} onClick={handleClick} {...props}>
+            <group ref={groupRef} position={position} {...props}>
+                {/* 交互平面 - 用于点击检测 */}
+                <mesh position={[0, 0, 0.01]} onClick={handleClick}>
+                    <planeGeometry args={[viewport.width, viewport.height]} />
+                    <meshBasicMaterial transparent opacity={0} />
+                </mesh>
+
                 {/* 英文副标题 - 先出现 */}
                 <Text
                     ref={englishTextRef}

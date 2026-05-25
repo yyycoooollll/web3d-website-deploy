@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import gsap from 'gsap';
 import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
 import GLBWalkScene from '@/components/airaw/GLBWalkScene';
+import MemorySplatScene from '@/components/airaw/MemorySplatScene';
 
 const CIRCLE_DEPTH_PARAMS = {
   fogNear: 26,
@@ -53,6 +54,7 @@ export default function AIRawScene() {
   const circleDissolveTimerRef = useRef(null);
   const [isGlbSceneReady, setIsGlbSceneReady] = useState(false);
   const [showChapter2, setShowChapter2] = useState(false);
+  const [stage, setStage] = useState('chapter1'); // 'chapter1' | 'chapter2' | 'chapter2_splat'
 
   // 当 circle 第二句出现后 2 秒触发深度视频的粒子溶解效果
   useEffect(() => {
@@ -453,6 +455,7 @@ export default function AIRawScene() {
     if (!isCircleDepthVideo || isDepthTransitioning || !showChapter2) return;
     setIsDepthTransitioning(true);
     setScene('glb');
+    setStage('chapter2_splat');
 
     if (depthTransitionTimerRef.current !== null) {
       window.clearTimeout(depthTransitionTimerRef.current);
@@ -469,6 +472,7 @@ export default function AIRawScene() {
   const openChapter2 = () => {
     if (!isCircleDepthVideo || isDepthTransitioning || showChapter2) return;
     setShowChapter2(true);
+    setStage('chapter2');
   };
 
   const videoSrc = '/demo1.mp4';
@@ -634,7 +638,7 @@ export default function AIRawScene() {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.65, ease: 'easeInOut' }}
-                  aria-label="Continue to shrine room scene"
+                  aria-label="Continue to splat scene"
                   className="absolute inset-0 z-40 flex cursor-pointer items-center justify-center bg-black px-6 text-center"
                 >
                   <div>
@@ -656,7 +660,7 @@ export default function AIRawScene() {
               )}
             </AnimatePresence>
 
-            {isJimengDepthVideo && scene === 'depth' && (
+            {isJimengDepthVideo && scene === 'depth' && stage !== 'chapter2_splat' && (
               <>
                 {/* Jimeng narration: sequential, non-overlapping, final persistent with hint */}
                 <motion.div
@@ -751,8 +755,8 @@ export default function AIRawScene() {
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{
-                opacity: isPrimaryDepthVideo && showDepthText ? 1 : 0,
-                y: isPrimaryDepthVideo && showDepthText ? 0 : 18,
+                opacity: isPrimaryDepthVideo && showDepthText && stage !== 'chapter2_splat' ? 1 : 0,
+                y: isPrimaryDepthVideo && showDepthText && stage !== 'chapter2_splat' ? 0 : 18,
               }}
               transition={{ duration: 1.1, ease: 'easeOut' }}
               className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
@@ -775,8 +779,8 @@ export default function AIRawScene() {
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{
-                opacity: isPrimaryDepthVideo && showDepthText2 ? 1 : 0,
-                y: isPrimaryDepthVideo && showDepthText2 ? 0 : 18,
+                opacity: isPrimaryDepthVideo && showDepthText2 && stage !== 'chapter2_splat' ? 1 : 0,
+                y: isPrimaryDepthVideo && showDepthText2 && stage !== 'chapter2_splat' ? 0 : 18,
               }}
               transition={{ duration: 1.1, ease: 'easeOut' }}
               className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center"
@@ -888,7 +892,7 @@ export default function AIRawScene() {
               </>
             )}
 
-            {isCircleDepthVideo && (
+            {isCircleDepthVideo && stage !== 'chapter2_splat' && (
               <>
                 <motion.div
                   initial={{ opacity: 0, y: 18 }}
@@ -961,6 +965,21 @@ export default function AIRawScene() {
             className="absolute inset-0 z-30 bg-black"
           >
             <GLBWalkScene />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {stage === 'chapter2_splat' && (
+          <motion.div
+            key="memory-splat-scene"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.85, ease: 'easeInOut' }}
+            className="absolute inset-0 z-30 bg-black"
+          >
+            <MemorySplatScene />
           </motion.div>
         )}
       </AnimatePresence>

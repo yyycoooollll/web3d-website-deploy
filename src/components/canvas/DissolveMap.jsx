@@ -172,10 +172,18 @@ const DissolveMap = forwardRef(({ scale = 1, position = [0, 0, 0], onDissolveCom
     })
 
     return (
-        <mesh ref={meshRef} position={position} {...props} onClick={handleClick}>
-            <planeGeometry args={[8, 4.5]} />
-            <dissolveShaderImpl ref={localRef} attach='material' />
-        </mesh>
+        <group {...props}>
+            {/* 可见的地图网格 */}
+            <mesh ref={meshRef} position={position}>
+                <planeGeometry args={[8, 4.5]} />
+                <dissolveShaderImpl ref={localRef} attach='material' />
+            </mesh>
+            {/* 透明的交互平面 - 用于点击检测 */}
+            <mesh position={position} onClick={handleClick}>
+                <planeGeometry args={[8, 4.5]} />
+                <meshBasicMaterial transparent opacity={0} />
+            </mesh>
+        </group>
     )
 })
 

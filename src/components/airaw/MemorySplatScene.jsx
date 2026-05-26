@@ -29,6 +29,19 @@ function WaterDistortionPostProcess() {
   const timeRef = useRef(0);
 
   /**
+   * 防冻结：确保法线贴图使用 RepeatWrapping
+   * 防止 UV 超出范围时场景动态停止
+   */
+  useEffect(() => {
+    if (normalTexture) {
+      normalTexture.wrapS = THREE.RepeatWrapping;
+      normalTexture.wrapT = THREE.RepeatWrapping;
+      // 必须将 needsUpdate 设为 true，否则 WebGL 不会重新编译这块纹理
+      normalTexture.needsUpdate = true;
+    }
+  }, [normalTexture]);
+
+  /**
    * ============================================================
    * 第二模块：注入调优后的 Shader 与安全挂载
    * ============================================================
@@ -59,17 +72,32 @@ function WaterDistortionPostProcess() {
       // 已调优的 Fragment Shader - 参数锁定，不允许修改
       fragmentShader: `
         uniform sampler2D tDiffuse;
-        uniform sampler2D tNormal;
         uniform float uTime;
         varying vec2 vUv;
 
         void main() {
-          // 极慢的流速：0.01 和 0.015
-          vec2 normalUv = vUv + vec2(uTime * 0.01, uTime * 0.015);
-          vec3 normalColor = texture2D(tNormal, normalUv).rgb;
-          // 更深的扭曲空间感：0.08
-          vec2 distortion = (normalColor.rg * 2.0 - 1.0) * 0.08;
-          gl_FragColor = texture2D(tDiffuse, vUv + distortion);
+            // 1. 保留我们之前写好的极慢水下波动效果
+            float waveX = sin(vUv.y * 12.0 + uTime * 0.5) * 0.01 + sin(vUv.x * 6.0 + uTime * 0.3) * 0.005;
+            float waveY = cos(vUv.x * 12.0 + uTime * 0.4) * 0.01 + cos(vUv.y * 8.0 + uTime * 0.2) * 0.005;
+            vec2 distortion = vec2(waveX, waveY);
+            vec4 baseColor = texture2D(tDiffuse, vUv + distortion);
+
+            // 2. 全局环境压暗 (制造深邃感，数值可调)
+            vec3 darkColor = baseColor.rgb * 0.4;
+
+            // 3. 计算右上角的虚拟光源衰减 (柔和光晕，无生硬光束)
+            vec2 lightPos = vec2(0.85, 0.85); // 光源在右上角
+            float dist = distance(vUv, lightPos);
+            // 使用 smoothstep 制造大范围的柔和边缘，0.8 控制光照扩散范围
+            float lightIntensity = smoothstep(0.8, 0.1, dist); 
+
+            // 4. 定义暖色光源 (偏电影感的暖光)
+            vec3 lightColor = vec3(1.0, 0.9, 0.7) * 1.2; 
+
+            // 5. 将光照叠加到场景上 (类似 Photoshop 的 Screen 混合模式)
+            vec3 finalColor = darkColor + (baseColor.rgb * lightColor * lightIntensity);
+
+            gl_FragColor = vec4(finalColor, baseColor.a);
         }
       `,
       transparent: false,

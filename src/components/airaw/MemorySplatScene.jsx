@@ -1,16 +1,31 @@
 'use client';
 
+
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { Splat, OrbitControls, PerspectiveCamera, useFBO, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import { useEffect, useRef, useMemo } from 'react';
+import { useEffect, useRef, useMemo, useState } from 'react';
+import MemoryDust from './MemoryDust';
+// 已移除 leva
 
 /**
  * ============================================================
  * 第一模块：内存加固的 FBO 初始化 + 后处理场景
  * ============================================================
  */
-function WaterDistortionPostProcess() {
+function WaterDistortionPostProcess({ progress = 0 }) {
+  // 固定参数（来自你当前 UI 面板）
+  const coneWidth = 0.28;
+  const coneSoft = 0.19;
+  const coneLength = 1.22;
+  const rayIntensity = 1.03;
+  const rayColor = [1.0, 0.925, 0.729]; // #ffecba
+  const lightOrigin = [0.63, -0.11];
+  const lightDir = [-0.06, 0.22];
+  const lightColor = [1.0, 1.0, 1.0]; // #ffffff
+  const lightPos = [0.30, 0.35];
+  const lightHaloIntensity = 1.10;
+  const globalDark = 0.10;
   const { gl, scene, camera } = useThree();
 
   // FBO 离屏渲染目标
@@ -56,11 +71,21 @@ function WaterDistortionPostProcess() {
     geometryRef.current = geometry;
 
     // ShaderMaterial：使用调优后的参数（参数值不允许修改）
+    // 颜色转 vec3
+    function hexToVec3(hex) {
+      const c = hex.replace('#', '');
+      return [
+        parseInt(c.substring(0, 2), 16) / 255,
+        parseInt(c.substring(2, 4), 16) / 255,
+        parseInt(c.substring(4, 6), 16) / 255,
+      ];
+    }
+
     const material = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: renderTarget.texture },
-        tNormal: { value: normalTexture },
-        uTime: { value: 0 },
+        uTime: { value: 0.0 },
+        uProgress: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -69,41 +94,35 @@ function WaterDistortionPostProcess() {
           gl_Position = vec4(position, 1.0);
         }
       `,
-      // 已调优的 Fragment Shader - 参数锁定，不允许修改
       fragmentShader: `
         uniform sampler2D tDiffuse;
         uniform float uTime;
+        uniform float uProgress;
         varying vec2 vUv;
 
         void main() {
-            // 1. 保留我们之前写好的极慢水下波动效果
-            float waveX = sin(vUv.y * 12.0 + uTime * 0.5) * 0.01 + sin(vUv.x * 6.0 + uTime * 0.3) * 0.005;
-            float waveY = cos(vUv.x * 12.0 + uTime * 0.4) * 0.01 + cos(vUv.y * 8.0 + uTime * 0.2) * 0.005;
-            vec2 distortion = vec2(waveX, waveY);
-            vec4 baseColor = texture2D(tDiffuse, vUv + distortion);
+          // 1. 水底波动逻辑
+          float waveX = sin(vUv.y * 12.0 + uTime * 0.5) * 0.01 + sin(vUv.x * 6.0 + uTime * 0.3) * 0.005;
+          float waveY = cos(vUv.x * 12.0 + uTime * 0.4) * 0.01 + cos(vUv.y * 8.0 + uTime * 0.2) * 0.005;
+          vec2 distortion = vec2(waveX, waveY);
+          vec4 baseColor = texture2D(tDiffuse, vUv + distortion);
 
-            // 2. 全局环境压暗 (制造深邃感，数值可调)
-            vec3 darkColor = baseColor.rgb * 0.4;
+          // 2. 局部打光与压暗逻辑
+          vec3 darkColor = baseColor.rgb * 0.4;
+          vec2 lightPos = vec2(0.85, 0.85);
+          float dist = distance(vUv, lightPos);
+          float lightIntensity = smoothstep(0.8, 0.1, dist); 
+          vec3 lightColor = vec3(1.0, 0.9, 0.7) * 1.2; 
+          vec3 litColor = darkColor + (baseColor.rgb * lightColor * lightIntensity);
 
-            // 3. 计算右上角的虚拟光源衰减 (柔和光晕，无生硬光束)
-            vec2 lightPos = vec2(0.85, 0.85); // 光源在右上角
-            float dist = distance(vUv, lightPos);
-            // 使用 smoothstep 制造大范围的柔和边缘，0.8 控制光照扩散范围
-            float lightIntensity = smoothstep(0.8, 0.1, dist); 
-
-            // 4. 定义暖色光源 (偏电影感的暖光)
-            vec3 lightColor = vec3(1.0, 0.9, 0.7) * 1.2; 
-
-            // 5. 将光照叠加到场景上 (类似 Photoshop 的 Screen 混合模式)
-            vec3 finalColor = darkColor + (baseColor.rgb * lightColor * lightIntensity);
-
-            gl_FragColor = vec4(finalColor, baseColor.a);
+          gl_FragColor = vec4(litColor, baseColor.a * uProgress);
         }
       `,
-      transparent: false,
+      transparent: true,
       depthWrite: false,
       depthTest: false,
     });
+  // 移除 UI 参数同步
 
     materialRef.current = material;
 
@@ -139,12 +158,13 @@ function WaterDistortionPostProcess() {
    * ============================================================
    */
   useFrame(
-    ({ gl: glContext }) => {
+    (state, delta) => {
+      const glContext = state.gl;
       if (!materialRef.current || !meshRef.current) return;
 
       // 第1步：更新时间 uniform
-      timeRef.current += 0.016;
-      materialRef.current.uniforms.uTime.value = timeRef.current;
+      materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+      materialRef.current.uniforms.uProgress.value = progress;
 
       // 第2步：渲染主场景（Splat + 灯光）到 RenderTarget
       glContext.setRenderTarget(renderTarget);
@@ -164,6 +184,12 @@ function WaterDistortionPostProcess() {
  * Splat 场景主容器
  */
 function SplatContent() {
+  // 统一进度
+  const [progress, setProgress] = useState(0);
+  useFrame((_, delta) => {
+    setProgress(p => (p < 1 ? Math.min(1, p + delta * 0.25) : 1));
+  });
+
   return (
     <>
       <PerspectiveCamera
@@ -177,17 +203,20 @@ function SplatContent() {
       <ambientLight intensity={1.2} />
       <pointLight position={[10, 10, 10]} intensity={0.8} />
 
-      {/* 高斯泼溅模型 */}
-      <Splat
-        src="/models/hometown.splat"
-        position={[0, 0, 0]}
-        scale={1}
-        onLoad={() => console.log('✓ Splat model loaded successfully')}
-        onError={(error) => console.error('✗ Splat load error:', error)}
-      />
+      {/* 3D 粒子星尘淡出 */}
+      {progress < 1 && <MemoryDust progress={progress} />}
 
-      {/* 水波纹扭曲后处理 */}
-      <WaterDistortionPostProcess />
+      {/* Splat 模型 + FBO 场景整体淡入 */}
+      <group>
+        <Splat
+          src="/models/hometown.splat"
+          position={[0, 0, 0]}
+          scale={1}
+          onLoad={() => console.log('✓ Splat model loaded successfully')}
+          onError={(error) => console.error('✗ Splat load error:', error)}
+        />
+        <WaterDistortionPostProcess progress={progress} />
+      </group>
 
       {/* 交互控制 */}
       <OrbitControls

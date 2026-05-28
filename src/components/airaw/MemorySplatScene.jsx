@@ -2,7 +2,7 @@
 
 
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
-import { Splat, OrbitControls, PerspectiveCamera, useFBO, useTexture } from '@react-three/drei';
+import { Splat, OrbitControls, PerspectiveCamera, useFBO, useTexture, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useEffect, useRef, useMemo, useState } from 'react';
 import MemoryDust from './MemoryDust';
@@ -13,7 +13,7 @@ import MemoryDust from './MemoryDust';
  * 第一模块：内存加固的 FBO 初始化 + 后处理场景
  * ============================================================
  */
-function WaterDistortionPostProcess({ progress = 0 }) {
+function WaterDistortionPostProcess({ progressRef }) {
   // 固定参数（来自你当前 UI 面板）
   const coneWidth = 0.28;
   const coneSoft = 0.19;
@@ -122,7 +122,7 @@ function WaterDistortionPostProcess({ progress = 0 }) {
       depthWrite: false,
       depthTest: false,
     });
-  // 移除 UI 参数同步
+    // 移除 UI 参数同步
 
     materialRef.current = material;
 
@@ -164,7 +164,7 @@ function WaterDistortionPostProcess({ progress = 0 }) {
 
       // 第1步：更新时间 uniform
       materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
-      materialRef.current.uniforms.uProgress.value = progress;
+      materialRef.current.uniforms.uProgress.value = progressRef ? progressRef.current : 0.0;
 
       // 第2步：渲染主场景（Splat + 灯光）到 RenderTarget
       glContext.setRenderTarget(renderTarget);
@@ -184,10 +184,37 @@ function WaterDistortionPostProcess({ progress = 0 }) {
  * Splat 场景主容器
  */
 function SplatContent() {
-  // 统一进度
-  const [progress, setProgress] = useState(0);
-  useFrame((_, delta) => {
-    setProgress(p => (p < 1 ? Math.min(1, p + delta * 0.25) : 1));
+  // 目标进度（由鼠标真实滚动决定）
+  const targetProgress = useRef(0.0);
+  // 当前视觉进度（用于 Lerp 平滑追赶目标进度）
+  const currentProgress = useRef(0.0);
+  const controlsRef = useRef(null);
+  const [showHint, setShowHint] = useState(true);
+
+  useEffect(() => {
+    const handleWheel = (event) => {
+      targetProgress.current += event.deltaY * 0.001;
+      targetProgress.current = Math.max(0.0, Math.min(1.0, targetProgress.current));
+    };
+
+    window.addEventListener('wheel', handleWheel, { passive: true });
+    return () => window.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowHint(false), 3200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useFrame((state) => {
+    currentProgress.current = THREE.MathUtils.lerp(currentProgress.current, targetProgress.current, 0.05);
+
+    if (controlsRef.current) {
+      controlsRef.current.object.position.z = THREE.MathUtils.lerp(8.0, 3.0, currentProgress.current);
+      controlsRef.current.update();
+    } else {
+      state.camera.position.z = THREE.MathUtils.lerp(8.0, 3.0, currentProgress.current);
+    }
   });
 
   return (
@@ -203,8 +230,28 @@ function SplatContent() {
       <ambientLight intensity={1.2} />
       <pointLight position={[10, 10, 10]} intensity={0.8} />
 
+      {showHint && (
+        <Html fullscreen style={{ pointerEvents: 'none' }}>
+          <div
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: '9%',
+              transform: 'translateX(-50%)',
+              color: 'rgba(240, 232, 214, 0.9)',
+              fontSize: '12px',
+              letterSpacing: '0.08em',
+              textShadow: '0 1px 6px rgba(0, 0, 0, 0.55)',
+              userSelect: 'none',
+            }}
+          >
+            请滚动鼠标
+          </div>
+        </Html>
+      )}
+
       {/* 3D 粒子星尘淡出 */}
-      {progress < 1 && <MemoryDust progress={progress} />}
+      {currentProgress.current < 1 && <MemoryDust progressRef={currentProgress} />}
 
       {/* Splat 模型 + FBO 场景整体淡入 */}
       <group>
@@ -215,11 +262,12 @@ function SplatContent() {
           onLoad={() => console.log('✓ Splat model loaded successfully')}
           onError={(error) => console.error('✗ Splat load error:', error)}
         />
-        <WaterDistortionPostProcess progress={progress} />
+        <WaterDistortionPostProcess progressRef={currentProgress} />
       </group>
 
       {/* 交互控制 */}
       <OrbitControls
+        ref={controlsRef}
         makeDefault
         enableDamping
         dampingFactor={0.08}

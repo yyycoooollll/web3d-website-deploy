@@ -1,0 +1,444 @@
+'use client';
+
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Html, useGLTF, PointerLockControls } from '@react-three/drei';
+import * as THREE from 'three';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
+
+function buildPointCloudData(rootScene) {
+  const positions = [];
+  const colors = [];
+  const tempVector = new THREE.Vector3();
+  const tempColor = new THREE.Color();
+
+  rootScene.updateMatrixWorld(true);
+
+  rootScene.traverse((node) => {
+    if (!node.isPoints || !node.geometry) return;
+
+    const positionAttribute = node.geometry.attributes.position;
+    if (!positionAttribute) return;
+
+    const colorAttribute = node.geometry.attributes.color;
+    const nodeColor = node.material && node.material.color ? node.material.color : null;
+
+    for (let index = 0; index < positionAttribute.count; index += 1) {
+      tempVector.fromBufferAttribute(positionAttribute, index).applyMatrix4(node.matrixWorld);
+      positions.push(tempVector.x, tempVector.y, tempVector.z);
+
+      if (colorAttribute) {
+        tempColor.fromBufferAttribute(colorAttribute, index);
+        colors.push(tempColor.r, tempColor.g, tempColor.b);
+      } else if (nodeColor) {
+        colors.push(nodeColor.r, nodeColor.g, nodeColor.b);
+      } else {
+        colors.push(0.95, 0.93, 0.88);
+      }
+    }
+  });
+
+  return {
+    positions: new Float32Array(positions),
+    colors: new Float32Array(colors),
+  };
+}
+
+function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
+  const { camera } = useThree();
+  const [cameraMode, setCameraMode] = useState('scrolling'); // 'scrolling' | 'ready' | 'animating' | 'exploring'
+  const modelSrc = modelPath;
+  const gltf = useGLTF(modelSrc);
+  const pointsRef = useRef(null);
+  const buttonRef = useRef(null);
+  const materialRef = useRef(null);
+  const targetProgress = useRef(0);
+  const currentProgress = useRef(0);
+  const keys = useRef({ w: false, a: false, s: false, d: false });
+  const pointerLockRef = useRef(null);
+
+  const pointCloudData = useMemo(() => buildPointCloudData(gltf.scene), [gltf.scene]);
+  const groupPosition = useMemo(
+    () => (modelSrc.includes('scene2') ? [0, -2.5, 0] : [0, 0, 0]),
+    [modelSrc]
+  );
+
+  const geometry = useMemo(() => {
+    const bufferGeometry = new THREE.BufferGeometry();
+
+    if (pointCloudData.positions.length > 0) {
+      bufferGeometry.setAttribute('position', new THREE.BufferAttribute(pointCloudData.positions, 3));
+      bufferGeometry.setAttribute('color', new THREE.BufferAttribute(pointCloudData.colors, 3));
+    }
+
+    return bufferGeometry;
+  }, [pointCloudData]);
+
+  const boundingBox = useMemo(() => {
+    if (geometry && geometry.attributes.position) {
+      geometry.computeBoundingBox();
+      return geometry.boundingBox ? geometry.boundingBox.clone() : null;
+    }
+    return null;
+  }, [geometry]);
+
+  const worldBounds = useMemo(() => {
+    if (!boundingBox) return null;
+
+    const offset = new THREE.Vector3(groupPosition[0], groupPosition[1], groupPosition[2]);
+    return {
+      min: boundingBox.min.clone().add(offset),
+      max: boundingBox.max.clone().add(offset),
+    };
+  }, [boundingBox, groupPosition]);
+
+  const material = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uProgress: { value: 0.0 },
+        uTime: { value: 0.0 },
+      },
+      vertexShader: `
+        uniform float uProgress;
+        uniform float uTime;
+        varying vec3 vColor;
+
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+
+        void main() {
+          #ifdef USE_COLOR
+            vColor = color;
+          #else
+            vColor = vec3(1.0);
+          #endif
+
+          float n1 = hash(position);
+          float n2 = hash(position + vec3(1.0));
+          float n3 = hash(position + vec3(2.0));
+
+          vec3 randomOffset = vec3(n1 - 0.5, n2 - 0.5, n3 - 0.5) * 30.0;
+          vec3 chaoticMovement = vec3(
+              sin(uTime * 2.0 + n1 * 10.0),
+              cos(uTime * 2.3 + n2 * 10.0),
+              sin(uTime * 1.8 + n3 * 10.0)
+          ) * 2.0 * (1.0 - uProgress);
+
+          vec3 subtleBreathing = vec3(
+              sin(uTime * 3.0 + n1 * 20.0),
+              cos(uTime * 3.5 + n2 * 20.0),
+              sin(uTime * 2.5 + n3 * 20.0)
+          ) * 0.02;
+
+          vec3 dispersed = position + randomOffset + chaoticMovement;
+          vec3 finalPos = mix(dispersed, position, uProgress) + subtleBreathing;
+          
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(finalPos, 1.0);
+          gl_PointSize = 2.0; 
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+
+        void main() {
+          // 渲染出带颜色的星尘
+          gl_FragColor = vec4(vColor * 0.85, 1.0);
+        }
+      `,
+      transparent: true,
+      depthWrite: true,
+      depthTest: false,
+      vertexColors: true,
+    });
+  }, []);
+
+  // 【修复】：将初始化逻辑分离，仅在挂载时执行一次
+  useEffect(() => {
+    materialRef.current = material;
+    targetProgress.current = 0;
+    currentProgress.current = 0;
+  }, []); // 空依赖数组，只在挂载时执行！
+
+  // 【修复】：滚轮监听分离，确保 cameraMode 变化时能正确锁定滚轮
+  useEffect(() => {
+    const handleWheel = (e) => {
+      // 【关键修复】：如果不是 scrolling 状态，直接 return，忽略一切鼠标滚动！
+      if (cameraMode !== 'scrolling') return;
+      
+      targetProgress.current += e.deltaY * 0.001;
+      targetProgress.current = Math.max(0.0, Math.min(1.0, targetProgress.current));
+    };
+
+    window.addEventListener('wheel', handleWheel, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', handleWheel);
+    };
+  }, [cameraMode]); // 【关键】：仅依赖 cameraMode，状态变化时立即刷新监听器
+
+  // 【修复】：geometry 和 material 清理分离
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+      material.dispose();
+      materialRef.current = null;
+    };
+  }, [geometry, material]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (keys.current.hasOwnProperty(e.key.toLowerCase())) {
+        keys.current[e.key.toLowerCase()] = true;
+      }
+    };
+    const handleKeyUp = (e) => {
+      if (keys.current.hasOwnProperty(e.key.toLowerCase())) {
+        keys.current[e.key.toLowerCase()] = false;
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (pointerLockRef.current?.unlock) {
+      pointerLockRef.current.unlock();
+    }
+    if (typeof document !== 'undefined' && document.pointerLockElement && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+
+    keys.current = { w: false, a: false, s: false, d: false };
+    targetProgress.current = 0;
+    currentProgress.current = 0;
+    setCameraMode('scrolling');
+    camera.position.set(0, 0, 8);
+    camera.rotation.set(0, 0, 0);
+    camera.lookAt(0, 0, 0);
+  }, [camera, modelSrc]);
+
+  const handleEnterHouse = () => {
+    setCameraMode('animating');
+    
+    // 【关键修复】强行设置 targetProgress 为 1.0，彻底切断回退的可能性
+    targetProgress.current = 1.0;
+    currentProgress.current = 1.0;
+
+    gsap.to(camera.position, {
+      z: camera.position.z - 3,
+      duration: 2.5,
+      ease: 'power2.inOut',
+      onComplete: () => {
+        setCameraMode('exploring');
+      },
+    });
+    
+    // 同时矫正相机的视角
+    gsap.to(camera.rotation, {
+      x: 0,
+      y: 0,
+      z: 0,
+      duration: 2.5,
+      ease: 'power2.inOut',
+    });
+  };
+
+  const handleNavigateNext = (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.nativeEvent?.stopImmediatePropagation) {
+        e.nativeEvent.stopImmediatePropagation();
+      }
+    }
+
+    if (pointerLockRef.current?.unlock) {
+      pointerLockRef.current.unlock();
+    }
+    if (typeof document !== 'undefined' && document.pointerLockElement && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+
+    if (typeof onNext === 'function') {
+      window.setTimeout(() => {
+        onNext();
+      }, 0);
+    }
+  };
+
+  useFrame((state, delta) => {
+    // ==========================================
+    // 原有的粒子凝聚、Lerp 和 Shader 更新逻辑，绝对保留！
+    currentProgress.current = THREE.MathUtils.lerp(currentProgress.current, targetProgress.current, 0.06);
+
+    if (materialRef.current) {
+      materialRef.current.uniforms.uProgress.value = currentProgress.current;
+      materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+    }
+
+    if (pointsRef.current && cameraMode !== 'exploring') {
+      pointsRef.current.rotation.y = state.clock.elapsedTime * 0.04;
+      pointsRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.14) * 0.05;
+    }
+
+    if (buttonRef.current) {
+      const visibility = Math.max(0, Math.min(1, (currentProgress.current - 0.72) / 0.28));
+      buttonRef.current.style.opacity = String(visibility);
+      buttonRef.current.style.transform = `translateX(-50%) translateY(${(1 - visibility) * 10}px)`;
+    }
+
+    if (cameraMode !== 'exploring') {
+      camera.position.z = THREE.MathUtils.lerp(8.0, 5.8, currentProgress.current);
+      camera.lookAt(0, 0, 0);
+    }
+    // ==========================================
+
+    // 状态机：监听是否凝聚完成
+    if (cameraMode === 'scrolling' && currentProgress.current > 0.99) {
+      setCameraMode('ready');
+    }
+    // ⚠️ 【删掉】之前的 "如果小于 0.99 就切回 scrolling" 的退回逻辑！
+    // 只要触发了 ready，就不允许再往回退了，强制闭环！
+
+    // WASD 漫游逻辑：只有在 exploring 状态才执行
+    if (cameraMode === 'exploring') {
+      const speed = 5.0 * delta;
+      const dirZ = (keys.current.s ? 1 : 0) - (keys.current.w ? 1 : 0);
+      const dirX = (keys.current.d ? 1 : 0) - (keys.current.a ? 1 : 0);
+      const direction = new THREE.Vector3(dirX, 0, dirZ)
+        .normalize()
+        .multiplyScalar(speed);
+
+      state.camera.translateX(direction.x);
+      state.camera.translateZ(direction.z);
+    }
+
+    if (cameraMode === 'exploring' && worldBounds) {
+      state.camera.position.clamp(worldBounds.min, worldBounds.max);
+    }
+  });
+
+  return (
+    <>
+      <ambientLight intensity={1.0} />
+      <pointLight position={[4, 6, 8]} intensity={1.1} color="#fff2c9" />
+
+      <group position={groupPosition}>
+        <points ref={pointsRef} geometry={geometry}>
+          <primitive object={material} attach="material" />
+        </points>
+      </group>
+
+      {cameraMode === 'exploring' && <PointerLockControls ref={pointerLockRef} />}
+
+      <Html fullscreen style={{ pointerEvents: 'none' }}>
+        <div
+          ref={buttonRef}
+          style={{
+            position: 'absolute',
+            left: '50%',
+            bottom: '7%',
+            transform: 'translateX(-50%)',
+            pointerEvents: 'auto',
+          }}
+        >
+          {cameraMode === 'ready' && (
+            <button
+              type="button"
+              onClick={handleEnterHouse}
+              style={{
+                appearance: 'none',
+                border: 'none',
+                background: 'rgba(10, 10, 10, 0.56)',
+                color: '#f5efe2',
+                borderRadius: '999px',
+                padding: '10px 16px',
+                cursor: 'pointer',
+                fontSize: '12px',
+                letterSpacing: '0.18em',
+                textTransform: 'uppercase',
+                boxShadow: '0 10px 24px rgba(0, 0, 0, 0.22)',
+                backdropFilter: 'blur(8px)',
+                transition: 'all 0.3s',
+              }}
+            >
+              走进老屋
+            </button>
+          )}
+        </div>
+        {cameraMode === 'exploring' && (
+          <div
+            onMouseDown={handleNavigateNext}
+            onClick={handleNavigateNext}
+            style={{
+              position: 'fixed',
+              top: '50vh',
+              right: '40px',
+              transform: 'translateY(-50%)',
+              zIndex: 1000,
+              pointerEvents: 'auto',
+              cursor: typeof onNext === 'function' ? 'pointer' : 'default',
+              fontSize: '40px',
+              color: 'rgba(255,255,255,0.6)',
+              textShadow: '0 0 10px rgba(0,0,0,0.8)',
+              transition: 'color 0.3s',
+              userSelect: 'none',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.color = 'white';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.color = 'rgba(255,255,255,0.6)';
+            }}
+          >
+            {'❱'}
+          </div>
+        )}
+        {cameraMode === 'exploring' && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              pointerEvents: 'none',
+              color: 'rgba(255, 255, 255, 0.6)',
+              textShadow: '0 0 5px black',
+              fontSize: '12px',
+              letterSpacing: '0.12em',
+              textAlign: 'center',
+            }}
+          >
+            点击画面锁定鼠标 · WASD 自由探索
+          </div>
+        )}
+      </Html>
+    </>
+  );
+}
+
+export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNext }) {
+  return (
+    <Canvas
+      style={{ width: '100%', height: '100%' }}
+      gl={{ powerPreference: 'high-performance', antialias: true, alpha: false }}
+      onCreated={(state) => {
+        state.gl.autoClear = true;
+        state.gl.shadowMap.enabled = true;
+        state.gl.toneMapping = THREE.AgXToneMapping;
+        state.scene.background = new THREE.Color(0, 0, 0);
+      }}
+    >
+      <PointCloudStage modelPath={modelPath} onNext={onNext} />
+    </Canvas>
+  );
+}
+
+useGLTF.preload('/models/door.glb');
+useGLTF.preload('/models/scene2.glb');

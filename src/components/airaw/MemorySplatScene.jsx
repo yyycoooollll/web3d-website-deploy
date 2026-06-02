@@ -8,6 +8,223 @@ import { useEffect, useRef, useMemo, useState } from 'react';
 import MemoryDust from './MemoryDust';
 // 已移除 leva
 
+function DoorStage() {
+  const { camera, gl } = useThree();
+  const keysRef = useRef({});
+  const forwardRef = useRef(new THREE.Vector3());
+  const rightRef = useRef(new THREE.Vector3());
+  const yawRef = useRef(0);
+  const pitchRef = useRef(0);
+  const draggingRef = useRef(false);
+  const lastPointerRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      keysRef.current[event.key.toLowerCase()] = true;
+    };
+
+    const handleKeyUp = (event) => {
+      keysRef.current[event.key.toLowerCase()] = false;
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+
+    const domElement = gl.domElement;
+
+    const handleMouseDown = (event) => {
+      if (event.button !== 0) return;
+      draggingRef.current = true;
+      lastPointerRef.current = { x: event.clientX, y: event.clientY };
+      if (domElement.requestPointerLock && document.pointerLockElement !== domElement) {
+        domElement.requestPointerLock();
+      }
+    };
+
+    const handleMouseMove = (event) => {
+      const hasPointerLock = document.pointerLockElement === domElement;
+      if (!draggingRef.current && !hasPointerLock) return;
+
+      const deltaX = hasPointerLock ? event.movementX : event.clientX - lastPointerRef.current.x;
+      const deltaY = hasPointerLock ? event.movementY : event.clientY - lastPointerRef.current.y;
+
+      lastPointerRef.current = { x: event.clientX, y: event.clientY };
+
+      yawRef.current -= deltaX * 0.0022;
+      pitchRef.current -= deltaY * 0.0022;
+      pitchRef.current = THREE.MathUtils.clamp(pitchRef.current, -1.15, 1.15);
+    };
+
+    const handleMouseUp = () => {
+      draggingRef.current = false;
+    };
+
+    const handlePointerLockChange = () => {
+      if (document.pointerLockElement !== domElement) {
+        draggingRef.current = false;
+      }
+    };
+
+    domElement.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    document.addEventListener('pointerlockchange', handlePointerLockChange);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      domElement.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      document.removeEventListener('pointerlockchange', handlePointerLockChange);
+    };
+  }, [gl]);
+
+  useFrame((state, delta) => {
+    const speed = 2.4 * delta;
+    const moveForward = (keysRef.current['w'] ? 1 : 0) - (keysRef.current['s'] ? 1 : 0);
+    const moveRight = (keysRef.current['d'] ? 1 : 0) - (keysRef.current['a'] ? 1 : 0);
+
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yawRef.current;
+    camera.rotation.x = pitchRef.current;
+
+    camera.getWorldDirection(forwardRef.current);
+    forwardRef.current.y = 0;
+    if (forwardRef.current.lengthSq() > 0) forwardRef.current.normalize();
+
+    rightRef.current.set(forwardRef.current.z, 0, -forwardRef.current.x);
+
+    if (moveForward !== 0 || moveRight !== 0) {
+      camera.position.addScaledVector(forwardRef.current, moveForward * speed);
+      camera.position.addScaledVector(rightRef.current, moveRight * speed);
+      camera.position.y = 1.55;
+    }
+
+    state.camera.rotation.order = 'YXZ';
+    state.camera.rotation.y = yawRef.current;
+    state.camera.rotation.x = pitchRef.current;
+  });
+
+  return (
+    <>
+      <PerspectiveCamera
+        makeDefault
+        position={[0, 1.55, 8.8]}
+        fov={50}
+        near={0.1}
+        far={2000}
+      />
+
+      <ambientLight intensity={1.2} />
+      <pointLight position={[10, 10, 10]} intensity={0.8} />
+
+      <Splat
+        src="/models/door.splat"
+        position={[0, 0, 0]}
+        scale={1}
+        onLoad={() => console.log('✓ Door splat model loaded successfully')}
+        onError={(error) => console.error('✗ Door splat load error:', error)}
+      />
+    </>
+  );
+}
+
+function HometownStage() {
+  // 目标进度（由鼠标真实滚动决定）
+  const targetProgress = useRef(0.0);
+  // 当前视觉进度（用于 Lerp 平滑追赶目标进度）
+  const currentProgress = useRef(0.0);
+  const controlsRef = useRef(null);
+  const [showHint, setShowHint] = useState(true);
+
+  useEffect(() => {
+    const handleWheel = (event) => {
+      targetProgress.current += event.deltaY * 0.001;
+      targetProgress.current = Math.max(0.0, Math.min(1.0, targetProgress.current));
+    };
+
+    window.addEventListener('wheel', handleWheel, { passive: true });
+    return () => window.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowHint(false), 3200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useFrame((state) => {
+    currentProgress.current = THREE.MathUtils.lerp(currentProgress.current, targetProgress.current, 0.05);
+
+    if (controlsRef.current) {
+      controlsRef.current.object.position.z = THREE.MathUtils.lerp(8.0, 3.0, currentProgress.current);
+      controlsRef.current.update();
+    } else {
+      state.camera.position.z = THREE.MathUtils.lerp(8.0, 3.0, currentProgress.current);
+    }
+  });
+
+  return (
+    <>
+      <PerspectiveCamera
+        makeDefault
+        position={[0, 1.55, 8.8]}
+        fov={50}
+        near={0.1}
+        far={2000}
+      />
+
+      <ambientLight intensity={1.2} />
+      <pointLight position={[10, 10, 10]} intensity={0.8} />
+
+      {showHint && (
+        <Html fullscreen style={{ pointerEvents: 'none' }}>
+          <div
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: '9%',
+              transform: 'translateX(-50%)',
+              color: 'rgba(240, 232, 214, 0.9)',
+              fontSize: '12px',
+              letterSpacing: '0.08em',
+              textShadow: '0 1px 6px rgba(0, 0, 0, 0.55)',
+              userSelect: 'none',
+            }}
+          >
+            请滚动鼠标
+          </div>
+        </Html>
+      )}
+
+      <MemoryDust progressRef={currentProgress} />
+
+      <group>
+        <Splat
+          src="/models/hometown.splat"
+          position={[0, 0, 0]}
+          scale={1}
+          onLoad={() => console.log('✓ Splat model loaded successfully')}
+          onError={(error) => console.error('✗ Splat load error:', error)}
+        />
+        <WaterDistortionPostProcess progressRef={currentProgress} />
+      </group>
+
+      <OrbitControls
+        ref={controlsRef}
+        makeDefault
+        enableDamping
+        dampingFactor={0.08}
+        autoRotate={false}
+        enablePan={false}
+        minDistance={4.5}
+        maxDistance={18}
+        enableZoom={true}
+      />
+    </>
+  );
+}
+
 /**
  * ============================================================
  * 第一模块：内存加固的 FBO 初始化 + 后处理场景
@@ -183,102 +400,74 @@ function WaterDistortionPostProcess({ progressRef }) {
 /**
  * Splat 场景主容器
  */
-function SplatContent() {
-  // 目标进度（由鼠标真实滚动决定）
-  const targetProgress = useRef(0.0);
-  // 当前视觉进度（用于 Lerp 平滑追赶目标进度）
-  const currentProgress = useRef(0.0);
-  const controlsRef = useRef(null);
-  const [showHint, setShowHint] = useState(true);
-
-  useEffect(() => {
-    const handleWheel = (event) => {
-      targetProgress.current += event.deltaY * 0.001;
-      targetProgress.current = Math.max(0.0, Math.min(1.0, targetProgress.current));
-    };
-
-    window.addEventListener('wheel', handleWheel, { passive: true });
-    return () => window.removeEventListener('wheel', handleWheel);
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setShowHint(false), 3200);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useFrame((state) => {
-    currentProgress.current = THREE.MathUtils.lerp(currentProgress.current, targetProgress.current, 0.05);
-
-    if (controlsRef.current) {
-      controlsRef.current.object.position.z = THREE.MathUtils.lerp(8.0, 3.0, currentProgress.current);
-      controlsRef.current.update();
-    } else {
-      state.camera.position.z = THREE.MathUtils.lerp(8.0, 3.0, currentProgress.current);
-    }
-  });
-
+function DoorContinueOverlay({ onEnterNextScene }) {
   return (
-    <>
-      <PerspectiveCamera
-        makeDefault
-        position={[0, 1.55, 8.8]}
-        fov={50}
-        near={0.1}
-        far={2000}
-      />
-
-      <ambientLight intensity={1.2} />
-      <pointLight position={[10, 10, 10]} intensity={0.8} />
-
-      {showHint && (
-        <Html fullscreen style={{ pointerEvents: 'none' }}>
-          <div
-            style={{
-              position: 'absolute',
-              left: '50%',
-              bottom: '9%',
-              transform: 'translateX(-50%)',
-              color: 'rgba(240, 232, 214, 0.9)',
-              fontSize: '12px',
-              letterSpacing: '0.08em',
-              textShadow: '0 1px 6px rgba(0, 0, 0, 0.55)',
-              userSelect: 'none',
-            }}
-          >
-            请滚动鼠标
-          </div>
-        </Html>
-      )}
-
-      {/* 3D 粒子星尘淡出 */}
-      {currentProgress.current < 1 && <MemoryDust progressRef={currentProgress} />}
-
-      {/* Splat 模型 + FBO 场景整体淡入 */}
-      <group>
-        <Splat
-          src="/models/hometown.splat"
-          position={[0, 0, 0]}
-          scale={1}
-          onLoad={() => console.log('✓ Splat model loaded successfully')}
-          onError={(error) => console.error('✗ Splat load error:', error)}
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'block',
+        pointerEvents: 'none',
+      }}
+    >
+      <button
+        type="button"
+        onClick={onEnterNextScene}
+        style={{
+          pointerEvents: 'auto',
+          appearance: 'none',
+          border: 'none',
+          background: 'transparent',
+          color: 'rgba(10, 10, 10, 0.88)',
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '8px',
+          padding: '8px 10px',
+          position: 'absolute',
+          left: '50%',
+          bottom: '7%',
+          transform: 'translateX(-50%)',
+          transition: 'transform 180ms ease, opacity 180ms ease, color 180ms ease',
+        }}
+        onMouseEnter={(event) => {
+          event.currentTarget.style.transform = 'translateX(-50%) scale(1.02)';
+          event.currentTarget.style.color = 'rgba(10, 10, 10, 1)';
+        }}
+        onMouseLeave={(event) => {
+          event.currentTarget.style.transform = 'translateX(-50%) scale(1)';
+          event.currentTarget.style.color = 'rgba(10, 10, 10, 0.88)';
+        }}
+      >
+        <span
+          style={{
+            width: 0,
+            height: 0,
+            borderTop: '6px solid transparent',
+            borderBottom: '6px solid transparent',
+            borderLeft: '10px solid currentColor',
+            flex: '0 0 auto',
+            transform: 'translateY(1px)',
+          }}
         />
-        <WaterDistortionPostProcess progressRef={currentProgress} />
-      </group>
-
-      {/* 交互控制 */}
-      <OrbitControls
-        ref={controlsRef}
-        makeDefault
-        enableDamping
-        dampingFactor={0.08}
-        autoRotate={false}
-        enablePan={false}
-        minDistance={4.5}
-        maxDistance={18}
-        enableZoom={true}
-      />
-    </>
+        <span
+          style={{
+            fontSize: '12px',
+            lineHeight: 1,
+            letterSpacing: '0.22em',
+            fontWeight: 500,
+            textTransform: 'uppercase',
+          }}
+        >
+          CONTINUE
+        </span>
+      </button>
+    </div>
   );
+}
+
+function SplatContent({ sceneStage }) {
+  return sceneStage === 'door' ? <DoorStage /> : <HometownStage />;
 }
 
 /**
@@ -288,28 +477,34 @@ function SplatContent() {
  * ============================================================
  */
 export default function MemorySplatScene() {
-  return (
-    <Canvas
-      style={{
-        width: '100%',
-        height: '100%',
-      }}
-      gl={{
-        powerPreference: 'high-performance',
-        antialias: true,
-        alpha: false,
-      }}
-      onCreated={(state) => {
-        console.log('✓ MemorySplatScene Canvas created');
+  const [sceneStage, setSceneStage] = useState('door');
 
-        // 确保自动清屏开启（让 RTF 控制渲染管道）
-        state.gl.autoClear = true;
-        state.gl.shadowMap.enabled = true;
-        state.gl.toneMapping = THREE.AgXToneMapping;
-        state.scene.background = new THREE.Color(0, 0, 0);
-      }}
-    >
-      <SplatContent />
-    </Canvas>
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <Canvas
+        style={{
+          width: '100%',
+          height: '100%',
+        }}
+        gl={{
+          powerPreference: 'high-performance',
+          antialias: true,
+          alpha: false,
+        }}
+        onCreated={(state) => {
+          console.log('✓ MemorySplatScene Canvas created');
+
+          // 确保自动清屏开启（让 RTF 控制渲染管道）
+          state.gl.autoClear = true;
+          state.gl.shadowMap.enabled = true;
+          state.gl.toneMapping = THREE.AgXToneMapping;
+          state.scene.background = new THREE.Color(0, 0, 0);
+        }}
+      >
+        <SplatContent sceneStage={sceneStage} />
+      </Canvas>
+
+      {sceneStage === 'door' && <DoorContinueOverlay onEnterNextScene={() => setSceneStage('hometown')} />}
+    </div>
   );
 }

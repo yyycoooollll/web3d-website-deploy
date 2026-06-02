@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import gsap from 'gsap';
 import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
 import GLBWalkScene from '@/components/airaw/GLBWalkScene';
-import MemorySplatScene from '@/components/airaw/MemorySplatScene';
+import MemoryPointsScene from '@/components/airaw/MemoryPointsScene';
 
 const CIRCLE_DEPTH_PARAMS = {
   fogNear: 26,
@@ -55,6 +55,62 @@ export default function AIRawScene() {
   const [isGlbSceneReady, setIsGlbSceneReady] = useState(false);
   const [showChapter2, setShowChapter2] = useState(false);
   const [stage, setStage] = useState('chapter1'); // 'chapter1' | 'chapter2' | 'chapter2_splat'
+  const [memoryStage, setMemoryStage] = useState('chapter2'); // 'chapter2' | 'pointCloud'
+  const [pointCloudStage, setPointCloudStage] = useState('door'); // 'door' | 'scene2'
+
+  const resetToIntro = () => {
+    setScene('intro');
+    setStage('chapter1');
+    setMemoryStage('chapter2');
+    setPointCloudStage('door');
+    setShowChapter2(false);
+    setIsDepthTransitioning(false);
+    setShowDepthText(false);
+    setShowDepthText2(false);
+    setCircleTextStage(0);
+    setCircleNarrationFadeOut(false);
+    setIsIntroDone(false);
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+  };
+
+  const resetToChapter1 = () => {
+    setScene('depth');
+    setStage('chapter1');
+    setMemoryStage('chapter2');
+    setPointCloudStage('door');
+    setShowChapter2(false);
+    setIsDepthTransitioning(false);
+    setShowDepthText(false);
+    setShowDepthText2(false);
+    setCircleTextStage(0);
+    setCircleNarrationFadeOut(false);
+    setCurrentDepthVideo(PRIMARY_DEPTH_VIDEO_SRC);
+    if (depthTransitionTimerRef.current !== null) {
+      window.clearTimeout(depthTransitionTimerRef.current);
+      depthTransitionTimerRef.current = null;
+    }
+  };
+
+  const resetToChapter2 = () => {
+    setScene('depth');
+    setStage('chapter2_splat');
+    setMemoryStage('pointCloud');
+    setPointCloudStage('door');
+    setShowChapter2(false);
+    setIsDepthTransitioning(false);
+    setShowDepthText(false);
+    setShowDepthText2(false);
+    setCircleTextStage(0);
+    setCircleNarrationFadeOut(false);
+    setCurrentDepthVideo(CIRCLE_DEPTH_VIDEO_SRC);
+    if (depthTransitionTimerRef.current !== null) {
+      window.clearTimeout(depthTransitionTimerRef.current);
+      depthTransitionTimerRef.current = null;
+    }
+  };
 
   // 当 circle 第二句出现后 2 秒触发深度视频的粒子溶解效果
   useEffect(() => {
@@ -454,15 +510,16 @@ export default function AIRawScene() {
   const enterGlbScene = () => {
     if (!isCircleDepthVideo || isDepthTransitioning || !showChapter2) return;
     setIsDepthTransitioning(true);
-    setScene('glb');
     setStage('chapter2_splat');
+    setMemoryStage('pointCloud');
+    setPointCloudStage('door');
+    setShowChapter2(false);
 
     if (depthTransitionTimerRef.current !== null) {
       window.clearTimeout(depthTransitionTimerRef.current);
     }
 
     depthTransitionTimerRef.current = window.setTimeout(() => {
-      setShowChapter2(false);
       setIsDepthTransitioning(false);
       setCircleTextStage(0);
       setCircleNarrationFadeOut(false);
@@ -582,6 +639,30 @@ export default function AIRawScene() {
         />
       </motion.div>
 
+      <div className="absolute left-1/2 top-4 z-50 flex -translate-x-1/2 gap-3 rounded-full border border-white/15 bg-black/35 px-3 py-2 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={resetToIntro}
+          className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/90 transition hover:bg-white/10"
+        >
+          引入
+        </button>
+        <button
+          type="button"
+          onClick={resetToChapter1}
+          className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/90 transition hover:bg-white/10"
+        >
+          Chapter 1
+        </button>
+        <button
+          type="button"
+          onClick={resetToChapter2}
+          className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/90 transition hover:bg-white/10"
+        >
+          Chapter 2
+        </button>
+      </div>
+
       <AnimatePresence>
         {isDepthMounted && (
           <motion.div
@@ -630,7 +711,7 @@ export default function AIRawScene() {
             )}
 
             <AnimatePresence>
-              {showChapter2 && (
+              {showChapter2 && memoryStage === 'chapter2' && (
                 <motion.button
                   type="button"
                   onClick={enterGlbScene}
@@ -638,7 +719,7 @@ export default function AIRawScene() {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.65, ease: 'easeInOut' }}
-                  aria-label="Continue to splat scene"
+                  aria-label="Enter memory deep point cloud"
                   className="absolute inset-0 z-40 flex cursor-pointer items-center justify-center bg-black px-6 text-center"
                 >
                   <div>
@@ -653,7 +734,7 @@ export default function AIRawScene() {
                       受伤的医者
                     </p>
                     <p className="mt-8 text-[10px] uppercase tracking-[0.4em] text-white/70 md:text-[11px]">
-                      click to continue
+                      进入记忆深处
                     </p>
                   </div>
                 </motion.button>
@@ -970,16 +1051,26 @@ export default function AIRawScene() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {stage === 'chapter2_splat' && (
+        {memoryStage === 'pointCloud' && (
           <motion.div
-            key="memory-splat-scene"
+            key="memory-points-scene"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.85, ease: 'easeInOut' }}
             className="absolute inset-0 z-30 bg-black"
           >
-            <MemorySplatScene />
+            <MemoryPointsScene
+              modelPath={pointCloudStage === 'door' ? '/models/door.glb' : '/models/scene2.glb'}
+              onNext={() => {
+                if (pointCloudStage === 'door') {
+                  setPointCloudStage('scene2');
+                  return;
+                }
+                setMemoryStage('chapter2');
+                setPointCloudStage('door');
+              }}
+            />
           </motion.div>
         )}
       </AnimatePresence>

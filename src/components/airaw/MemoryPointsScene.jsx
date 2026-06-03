@@ -45,7 +45,7 @@ function buildPointCloudData(rootScene) {
 }
 
 function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
-  const { camera } = useThree();
+  const { camera, scene } = useThree();
   const [cameraMode, setCameraMode] = useState('scrolling'); // 'scrolling' | 'ready' | 'animating' | 'exploring'
   const modelSrc = modelPath;
   const gltf = useGLTF(modelSrc);
@@ -56,6 +56,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
   const currentProgress = useRef(0);
   const keys = useRef({ w: false, a: false, s: false, d: false });
   const pointerLockRef = useRef(null);
+  const navigatingRef = useRef(false);
 
   const pointCloudData = useMemo(() => buildPointCloudData(gltf.scene), [gltf.scene]);
   const groupPosition = useMemo(
@@ -94,6 +95,10 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
 
   const material = useMemo(() => {
     return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      vertexColors: true,
       uniforms: {
         uProgress: { value: 0.0 },
         uTime: { value: 0.0 },
@@ -104,9 +109,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
         varying vec3 vColor;
 
         float hash(vec3 p) {
-          p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
-          p *= 17.0;
-          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+          return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
         }
 
         void main() {
@@ -135,39 +138,45 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
 
           vec3 dispersed = position + randomOffset + chaoticMovement;
           vec3 finalPos = mix(dispersed, position, uProgress) + subtleBreathing;
-          
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(finalPos, 1.0);
-          gl_PointSize = 2.0; 
+
+          vec4 mvPosition = modelViewMatrix * vec4(finalPos, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+          float baseSize = 40.0;
+          float randomScale = n1 * 0.8 + 0.2;
+          gl_PointSize = (baseSize * randomScale) / -mvPosition.z;
         }
       `,
       fragmentShader: `
         varying vec3 vColor;
 
         void main() {
-          // 渲染出带颜色的星尘
-          gl_FragColor = vec4(vColor * 0.85, 1.0);
+          vec2 pt = gl_PointCoord - vec2(0.5);
+          float dist = length(pt);
+
+          if (dist > 0.5) discard;
+
+          float alpha = smoothstep(0.5, 0.1, dist);
+          gl_FragColor = vec4(vColor, alpha * 0.9);
         }
       `,
-      transparent: true,
       depthWrite: true,
       depthTest: false,
-      vertexColors: true,
     });
   }, []);
 
-  // 【修复】：将初始化逻辑分离，仅在挂载时执行一次
+  // 初始化材质引用与凝聚状态
   useEffect(() => {
     materialRef.current = material;
     targetProgress.current = 0;
     currentProgress.current = 0;
-  }, []); // 空依赖数组，只在挂载时执行！
+  }, [material]);
 
   // 【修复】：滚轮监听分离，确保 cameraMode 变化时能正确锁定滚轮
   useEffect(() => {
     const handleWheel = (e) => {
       // 【关键修复】：如果不是 scrolling 状态，直接 return，忽略一切鼠标滚动！
       if (cameraMode !== 'scrolling') return;
-      
+
       targetProgress.current += e.deltaY * 0.001;
       targetProgress.current = Math.max(0.0, Math.min(1.0, targetProgress.current));
     };
@@ -178,14 +187,20 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
     };
   }, [cameraMode]); // 【关键】：仅依赖 cameraMode，状态变化时立即刷新监听器
 
-  // 【修复】：geometry 和 material 清理分离
+  // geometry 按模型切换回收
   useEffect(() => {
     return () => {
       geometry.dispose();
+    };
+  }, [geometry]);
+
+  // material 仅在组件卸载时回收
+  useEffect(() => {
+    return () => {
       material.dispose();
       materialRef.current = null;
     };
-  }, [geometry, material]);
+  }, [material]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -207,6 +222,9 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
   }, []);
 
   useEffect(() => {
+    gsap.killTweensOf(camera.position);
+    gsap.killTweensOf(camera.rotation);
+
     if (pointerLockRef.current?.unlock) {
       pointerLockRef.current.unlock();
     }
@@ -217,15 +235,21 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
     keys.current = { w: false, a: false, s: false, d: false };
     targetProgress.current = 0;
     currentProgress.current = 0;
+    navigatingRef.current = false;
     setCameraMode('scrolling');
     camera.position.set(0, 0, 8);
     camera.rotation.set(0, 0, 0);
     camera.lookAt(0, 0, 0);
+
+    return () => {
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(camera.rotation);
+    };
   }, [camera, modelSrc]);
 
   const handleEnterHouse = () => {
     setCameraMode('animating');
-    
+
     // 【关键修复】强行设置 targetProgress 为 1.0，彻底切断回退的可能性
     targetProgress.current = 1.0;
     currentProgress.current = 1.0;
@@ -238,7 +262,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
         setCameraMode('exploring');
       },
     });
-    
+
     // 同时矫正相机的视角
     gsap.to(camera.rotation, {
       x: 0,
@@ -250,6 +274,9 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
   };
 
   const handleNavigateNext = (e) => {
+    if (navigatingRef.current) return;
+    navigatingRef.current = true;
+
     if (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -270,6 +297,10 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
         onNext();
       }, 0);
     }
+
+    window.setTimeout(() => {
+      navigatingRef.current = false;
+    }, 300);
   };
 
   useFrame((state, delta) => {
@@ -330,7 +361,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
       <pointLight position={[4, 6, 8]} intensity={1.1} color="#fff2c9" />
 
       <group position={groupPosition}>
-        <points ref={pointsRef} geometry={geometry}>
+        <points key={modelSrc} ref={pointsRef} geometry={geometry}>
           <primitive object={material} attach="material" />
         </points>
       </group>
@@ -374,7 +405,6 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
         </div>
         {cameraMode === 'exploring' && (
           <div
-            onMouseDown={handleNavigateNext}
             onClick={handleNavigateNext}
             style={{
               position: 'fixed',

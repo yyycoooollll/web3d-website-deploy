@@ -1,11 +1,13 @@
 ﻿'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import gsap from 'gsap';
+import AudioManager from '@/components/airaw/AudioManager';
 import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
 import GLBWalkScene from '@/components/airaw/GLBWalkScene';
 import MemoryPointsScene from '@/components/airaw/MemoryPointsScene';
+import useSceneStore from '@/store/sceneStore';
 
 const CIRCLE_DEPTH_PARAMS = {
   fogNear: 26,
@@ -57,6 +59,12 @@ export default function AIRawScene() {
   const [stage, setStage] = useState('chapter1'); // 'chapter1' | 'chapter2' | 'chapter2_splat'
   const [memoryStage, setMemoryStage] = useState('chapter2'); // 'chapter2' | 'pointCloud'
   const [pointCloudStage, setPointCloudStage] = useState('door'); // 'door' | 'scene2'
+  const audioUnlocked = useSceneStore((s) => s.audioUnlocked);
+
+  const bgmStage = useMemo(() => {
+    if (memoryStage === 'pointCloud') return pointCloudStage;
+    return 'main';
+  }, [memoryStage, pointCloudStage]);
 
   const resetToIntro = () => {
     setScene('intro');
@@ -555,6 +563,7 @@ export default function AIRawScene() {
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-black">
+      <AudioManager bgmStage={bgmStage} audioUnlocked={audioUnlocked} />
       <motion.div
         animate={{
           opacity: scene === 'depth' ? 0 : 1,

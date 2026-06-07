@@ -5,6 +5,7 @@ import { Html, useGLTF, PointerLockControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
+import SpatialIcon from '@/components/airaw/SpatialIcon';
 
 function buildPointCloudData(rootScene) {
   const positions = [];
@@ -361,10 +362,44 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
       <pointLight position={[4, 6, 8]} intensity={1.1} color="#fff2c9" />
 
       <group position={groupPosition}>
-        <points key={modelSrc} ref={pointsRef} geometry={geometry}>
+        <points
+          key={modelSrc}
+          ref={pointsRef}
+          geometry={geometry}
+          onClick={(e) => {
+            e.stopPropagation();
+
+            // e.point = 射线与点云的交点（世界坐标），即你鼠标点击的 3D 位置
+            console.log(
+              `[🎯 坐标已拾取] position={[${e.point.x.toFixed(3)}, ${e.point.y.toFixed(3)}, ${e.point.z.toFixed(3)}]}`
+            );
+
+            // 辅助诊断：打印命中点索引、实际点位置、相机位置和距离
+            const idx = e.index; // 被命中点在 geometry 中的索引
+            const posAttr = geometry.attributes.position;
+            const actualX = posAttr.getX(idx);
+            const actualY = posAttr.getY(idx);
+            const actualZ = posAttr.getZ(idx);
+            const cam = e.camera;
+            const dist = cam.position.distanceTo(e.point);
+
+            console.log(
+              `[🔍 诊断] 命中点索引=${idx} | 实际点位置=(${actualX.toFixed(2)}, ${actualY.toFixed(2)}, ${actualZ.toFixed(2)}) | 相机位置=(${cam.position.x.toFixed(2)}, ${cam.position.y.toFixed(2)}, ${cam.position.z.toFixed(2)}) | 距离=${dist.toFixed(2)}`
+            );
+          }}
+        >
           <primitive object={material} attach="material" />
         </points>
       </group>
+
+      {/* 只有在探索模式时才显示空间 UI 图标 */}
+      {cameraMode === 'exploring' && (
+        <SpatialIcon
+          position={[5.37, -0.72, -7.66]}
+          onClick={() => console.log('打开视觉小说')}
+          isRead={false}
+        />
+      )}
 
       {cameraMode === 'exploring' && <PointerLockControls ref={pointerLockRef} />}
 
@@ -449,24 +484,69 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
           </div>
         )}
       </Html>
+
+
     </>
   );
 }
 
 export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNext }) {
+  const [pointerLocked, setPointerLocked] = useState(false);
+
+  useEffect(() => {
+    const onLockChange = () => {
+      setPointerLocked(document.pointerLockElement !== null);
+    };
+    document.addEventListener('pointerlockchange', onLockChange);
+    return () => document.removeEventListener('pointerlockchange', onLockChange);
+  }, []);
+
   return (
-    <Canvas
-      style={{ width: '100%', height: '100%' }}
-      gl={{ powerPreference: 'high-performance', antialias: true, alpha: false }}
-      onCreated={(state) => {
-        state.gl.autoClear = true;
-        state.gl.shadowMap.enabled = true;
-        state.gl.toneMapping = THREE.AgXToneMapping;
-        state.scene.background = new THREE.Color(0, 0, 0);
-      }}
-    >
-      <PointCloudStage modelPath={modelPath} onNext={onNext} />
-    </Canvas>
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <Canvas
+        style={{ width: '100%', height: '100%' }}
+        gl={{ powerPreference: 'high-performance', antialias: true, alpha: false }}
+        onCreated={(state) => {
+          state.gl.autoClear = true;
+          state.gl.shadowMap.enabled = true;
+          state.gl.toneMapping = THREE.AgXToneMapping;
+          state.scene.background = new THREE.Color(0, 0, 0);
+        }}
+      >
+        <PointCloudStage modelPath={modelPath} onNext={onNext} />
+      </Canvas>
+
+      {/* 准星：Canvas 外部，PointerLock 时显示，替代被隐藏的系统光标 */}
+      {pointerLocked && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '50vh',
+            left: '50vw',
+            transform: 'translate(-50%, -50%)',
+            pointerEvents: 'none',
+            zIndex: 99999,
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <svg
+            width="40"
+            height="40"
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.7)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ filter: 'drop-shadow(0px 0px 3px rgba(0,0,0,0.8))' }}
+          >
+            <circle cx="24" cy="24" r="10" />
+          </svg>
+        </div>
+      )}
+    </div>
   );
 }
 

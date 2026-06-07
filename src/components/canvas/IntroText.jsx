@@ -67,7 +67,7 @@ const IntroText = forwardRef(({ position = [0, 0, 0], ...props }, ref) => {
                 const originalOnBeforeCompile = material.onBeforeCompile
 
                 material.onBeforeCompile = (shader) => {
-                    if (originalOnBeforeCompile) {
+                    if (typeof originalOnBeforeCompile === 'function') {
                         originalOnBeforeCompile(shader)
                     }
 

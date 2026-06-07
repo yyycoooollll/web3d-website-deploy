@@ -12,7 +12,7 @@ const Scene = dynamic(() => import('@/components/canvas/Scene'), { ssr: false })
 const Layout = ({ children }) => {
   const ref = useRef()
   const pathname = usePathname()
-  const { sceneState, showClickTip, whiteScreenOpacity, onMapDissolveComplete } = useSceneStore()
+  const { sceneState, showClickTip, whiteScreenOpacity, onMapDissolveComplete, setAudioUnlocked } = useSceneStore()
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const textParallaxRef = useRef({ x: 0, y: 0 })
   const animationFrameRef = useRef(null)
@@ -37,24 +37,15 @@ const Layout = ({ children }) => {
     setShowAudioSplash(false)
     setWhiteOverlay(0)
 
-    // Start BGM at volume 0, fade in to 0.5
-    try {
-      const bgm = new Audio('/bgm1.m4a')
-      bgm.loop = true
-      bgm.volume = 0
-      bgmRef.current = bgm
+    // 必须在用户手势中直接 play() 解锁浏览器 AudioContext
+    const mainAudio = new Audio('/audio/bgm_main.m4a')
+    mainAudio.loop = true
+    mainAudio.volume = 1.0
+    mainAudio.play().catch((e) => console.warn('[Layout] main play blocked:', e))
+    bgmRef.current = mainAudio
+    window.__mainBgmAudio = mainAudio
 
-      bgm.play()
-        .then(() => {
-          // BGM started successfully, fade in volume
-          gsap.to(bgm, { volume: 0.5, duration: 2, ease: 'power2.inOut' })
-        })
-        .catch(() => {
-          // Autoplay blocked, proceed anyway
-        })
-    } catch (e) {
-      // Ignore audio errors
-    }
+    setAudioUnlocked(true)
   }
 
   // Cleanup BGM on unmount

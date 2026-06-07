@@ -8,6 +8,7 @@ const useSceneStore = create((set) => ({
     cameraProgress: 0,
     onMapDissolveComplete: null,
     mapDissolveProgress: 0,
+    audioUnlocked: false,
 
     setSceneState: (state) => set({ sceneState: state }),
     setShowClickTip: (show) => set({ showClickTip: show }),
@@ -16,6 +17,7 @@ const useSceneStore = create((set) => ({
     setCameraProgress: (progress) => set({ cameraProgress: progress }),
     setOnMapDissolveComplete: (handler) => set({ onMapDissolveComplete: handler }),
     setMapDissolveProgress: (progress) => set({ mapDissolveProgress: progress }),
+    setAudioUnlocked: (unlocked) => set({ audioUnlocked: unlocked }),
 }))
 
 export default useSceneStore

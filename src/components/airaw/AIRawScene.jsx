@@ -638,6 +638,9 @@ export default function AIRawScene() {
             <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
               story preface
             </p>
+            <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+              故事的前言
+            </h2>
           </div>
         </motion.div>
 
@@ -739,9 +742,9 @@ export default function AIRawScene() {
                     <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
                       wounded healer
                     </p>
-                    <p className="mt-2 text-[12px] tracking-[0.28em] text-white md:text-[13px]">
+                    <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
                       受伤的医者
-                    </p>
+                    </h2>
                     <p className="mt-8 text-[10px] uppercase tracking-[0.4em] text-white/70 md:text-[11px]">
                       进入记忆深处
                     </p>

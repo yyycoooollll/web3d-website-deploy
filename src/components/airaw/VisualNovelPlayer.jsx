@@ -57,13 +57,13 @@ export default function VisualNovelPlayer({ story, onClose }) {
     if (img.includes('chapter2-01')) {
       timer = setTimeout(() => {
         const cough = new Audio('/audio/female_cough.mp3');
-        cough.play().catch(() => {});
+        cough.play().catch(() => { });
       }, 1000);
     }
 
     if (img.includes('chapter2-02')) {
       const cry = new Audio('/audio/crying sound.mp3');
-      cry.play().catch(() => {});
+      cry.play().catch(() => { });
     }
 
     return () => {
@@ -101,7 +101,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
     // 只有插图变更时才播放纸张翻页音效
     if (imageChanges && flipAudioRef.current) {
       flipAudioRef.current.currentTime = 0;
-      flipAudioRef.current.play().catch(() => {});
+      flipAudioRef.current.play().catch(() => { });
     }
 
     goNext();

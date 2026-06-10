@@ -59,7 +59,7 @@ const Layout = ({ children }) => {
     const handleClick = () => {
       if (clickSfxRef.current) {
         clickSfxRef.current.currentTime = 0;
-        clickSfxRef.current.play().catch(() => {});
+        clickSfxRef.current.play().catch(() => { });
       }
     };
     window.addEventListener('click', handleClick);

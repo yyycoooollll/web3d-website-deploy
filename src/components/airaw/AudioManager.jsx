@@ -51,7 +51,7 @@ export default function AudioManager({ bgmStage, audioUnlocked = false }) {
         setTimeout(() => {
           if (audios.current[key]?.shouldBePlaying) {
             audio.currentTime = 0;
-            audio.play().catch(() => {});
+            audio.play().catch(() => { });
             const t1 = Date.now();
             const fadeIn = () => {
               const p = Math.min((Date.now() - t1) / 2000, 1);
@@ -110,7 +110,7 @@ export default function AudioManager({ bgmStage, audioUnlocked = false }) {
 
       if (key === targetTrackKey) {
         track.shouldBePlaying = true;
-        audio.play().catch(() => {});
+        audio.play().catch(() => { });
 
         gsap.to(audio, {
           volume: 1.0,

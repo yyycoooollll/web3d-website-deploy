@@ -20,6 +20,7 @@ const Layout = ({ children }) => {
   const [showMainContent, setShowMainContent] = useState(false)
   const [whiteOverlay, setWhiteOverlay] = useState(0)
   const bgmRef = useRef(null)
+  const clickSfxRef = useRef(null)
   const hasStartedRef = useRef(false)
 
   // 判断是否为测试路由，不显示默认 Scene
@@ -46,7 +47,24 @@ const Layout = ({ children }) => {
     window.__mainBgmAudio = mainAudio
 
     setAudioUnlocked(true)
+
+    // 预加载点击音效
+    const clickSfx = new Audio('/audio/multimedia_button_click_018.mp3')
+    clickSfx.volume = 0.6
+    clickSfxRef.current = clickSfx
   }
+
+  // 全局鼠标点击音效
+  useEffect(() => {
+    const handleClick = () => {
+      if (clickSfxRef.current) {
+        clickSfxRef.current.currentTime = 0;
+        clickSfxRef.current.play().catch(() => {});
+      }
+    };
+    window.addEventListener('click', handleClick);
+    return () => window.removeEventListener('click', handleClick);
+  }, []);
 
   // Cleanup BGM on unmount
   useEffect(() => {

@@ -1,11 +1,13 @@
 'use client';
 
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, useGLTF, PointerLockControls } from '@react-three/drei';
+import { Html, useGLTF, PointerLockControls, PositionalAudio } from '@react-three/drei';
 import * as THREE from 'three';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import SpatialIcon from '@/components/airaw/SpatialIcon';
+import StarfirePOI from '@/components/airaw/StarfirePOI';
+import VisualNovelPlayer from '@/components/airaw/VisualNovelPlayer';
+import { storyData } from '@/data/storyData';
 
 function buildPointCloudData(rootScene) {
   const positions = [];
@@ -45,7 +47,7 @@ function buildPointCloudData(rootScene) {
   };
 }
 
-function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
+function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStory, storyCloseRef }) {
   const { camera, scene } = useThree();
   const [cameraMode, setCameraMode] = useState('scrolling'); // 'scrolling' | 'ready' | 'animating' | 'exploring'
   const modelSrc = modelPath;
@@ -58,6 +60,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
   const keys = useRef({ w: false, a: false, s: false, d: false });
   const pointerLockRef = useRef(null);
   const navigatingRef = useRef(false);
+  const savedCameraRef = useRef(null);
 
   const pointCloudData = useMemo(() => buildPointCloudData(gltf.scene), [gltf.scene]);
   const groupPosition = useMemo(
@@ -304,6 +307,125 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
     }, 300);
   };
 
+  // POI 点击：退出锁定 → 冻结移动 → 记录相机 → 升起镜头 → 打开故事
+  const isAnimatingRef = useRef(false);
+
+  const handleIconClickLocal = () => {
+    // 防重复触发
+    if (isAnimatingRef.current) {
+      console.log('[POI] 动画进行中，忽略重复触发');
+      return;
+    }
+    if (cameraMode !== 'exploring') {
+      console.log('[POI] 非探索模式，忽略触发');
+      return;
+    }
+
+    isAnimatingRef.current = true;
+
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+
+    setCameraMode('animating');
+
+    // 记录当前相机状态
+    savedCameraRef.current = {
+      pos: camera.position.clone(),
+      rot: camera.rotation.clone(),
+    };
+    console.log('[POI] 已保存相机位置:', savedCameraRef.current.pos.toArray().map((v) => v.toFixed(2)));
+
+    // 电影级三阶段运镜时间轴
+    const tl = gsap.timeline();
+
+    // 阶段一：惊恐注视 (1.5s) — 身体沉入回忆前的屏息凝神
+    tl.to(camera.position, {
+      y: camera.position.y - 0.1,
+      duration: 1.5,
+      ease: 'power1.inOut',
+    });
+
+    // 阶段二：升空抽离 (1.5s) — 相机向高空拉远
+    tl.to(
+      camera.position,
+      {
+        y: camera.position.y + 3.0,
+        duration: 1.5,
+        ease: 'power2.inOut',
+      },
+      '>'
+    );
+    tl.to(
+      camera.rotation,
+      {
+        x: camera.rotation.x - 0.2,
+        duration: 1.5,
+        ease: 'power2.inOut',
+      },
+      '<'
+    );
+
+    // 阶段三：黑暗留白期 (2.0s) — 留给 enter1.mp3 收尾
+    tl.to(
+      {},
+      {
+        duration: 2.0,
+        onComplete: () => {
+          if (typeof onTriggerStory === 'function') {
+            onTriggerStory();
+          }
+        },
+      },
+      '>'
+    );
+  };
+
+  // 向父组件注册故事关闭时的相机恢复函数
+  useEffect(() => {
+    if (storyCloseRef) {
+      storyCloseRef.current = () => {
+        const saved = savedCameraRef.current;
+        if (!saved) {
+          console.warn('[POI] 无保存的相机状态，无法恢复');
+          isAnimatingRef.current = false;
+          setCameraMode('exploring');
+          return;
+        }
+
+        console.log('[POI] 恢复相机到:', [saved.pos.x, saved.pos.y, saved.pos.z].map(v => v.toFixed(2)));
+
+        // 用计数器确保两条 GSAP 都完成后才恢复探索模式
+        let completed = 0;
+        const onEachComplete = () => {
+          completed++;
+          if (completed >= 2) {
+            isAnimatingRef.current = false;
+            setCameraMode('exploring');
+            console.log('[POI] 相机恢复完成，已切回探索模式');
+          }
+        };
+
+        gsap.to(camera.position, {
+          x: saved.pos.x,
+          y: saved.pos.y,
+          z: saved.pos.z,
+          duration: 1.5,
+          ease: 'power2.inOut',
+          onComplete: onEachComplete,
+        });
+        gsap.to(camera.rotation, {
+          x: saved.rot.x,
+          y: saved.rot.y,
+          z: saved.rot.z,
+          duration: 1.5,
+          ease: 'power2.inOut',
+          onComplete: onEachComplete,
+        });
+      };
+    }
+  }, [camera, storyCloseRef]);
+
   useFrame((state, delta) => {
     // ==========================================
     // 原有的粒子凝聚、Lerp 和 Shader 更新逻辑，绝对保留！
@@ -314,7 +436,8 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
       materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
     }
 
-    if (pointsRef.current && cameraMode !== 'exploring') {
+    // 只有在非叙事状态下才允许自动旋转（叙事中冻结，但 uTime 永远更新以保持萤火虫闪烁）
+    if (pointsRef.current && cameraMode !== 'exploring' && cameraMode !== 'animating') {
       pointsRef.current.rotation.y = state.clock.elapsedTime * 0.04;
       pointsRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.14) * 0.05;
     }
@@ -356,6 +479,20 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
     }
   });
 
+  // 键盘后备：在探索模式下按 E 键触发 POI 交互（含运镜）
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'e' || e.key === 'E') {
+        if (cameraMode === 'exploring') {
+          console.log('[键盘] E 键触发 POI');
+          handleIconClickLocal();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [cameraMode]);
+
   return (
     <>
       <ambientLight intensity={1.0} />
@@ -394,12 +531,22 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
 
       {/* 只有在探索模式时才显示空间 UI 图标 */}
       {cameraMode === 'exploring' && (
-        <SpatialIcon
+        <StarfirePOI
+          key="door-poi"
           position={[5.37, -0.72, -7.66]}
-          onClick={() => console.log('打开视觉小说')}
+          onClick={handleIconClickLocal}
           isRead={false}
         />
       )}
+
+      {/* 3D 空间虫鸣音频 */}
+      <PositionalAudio
+        url="/audio/night-insects.mp3"
+        distance={3}
+        loop
+        autoplay
+        position={[0, 0, 0]}
+      />
 
       {cameraMode === 'exploring' && <PointerLockControls ref={pointerLockRef} />}
 
@@ -466,22 +613,32 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
           </div>
         )}
         {cameraMode === 'exploring' && (
-          <div
-            style={{
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              pointerEvents: 'none',
-              color: 'rgba(255, 255, 255, 0.6)',
-              textShadow: '0 0 5px black',
-              fontSize: '12px',
-              letterSpacing: '0.12em',
-              textAlign: 'center',
-            }}
-          >
-            点击画面锁定鼠标 · WASD 自由探索
-          </div>
+          <>
+            <style>{`
+              @keyframes fadeOutHint {
+                0% { opacity: 0.6; }
+                70% { opacity: 0.6; }
+                100% { opacity: 0; pointer-events: none; }
+              }
+            `}</style>
+            <div
+              style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                pointerEvents: 'none',
+                color: 'rgba(255, 255, 255, 0.6)',
+                textShadow: '0 0 5px black',
+                fontSize: '12px',
+                letterSpacing: '0.12em',
+                textAlign: 'center',
+                animation: 'fadeOutHint 4s forwards',
+              }}
+            >
+              点击画面锁定鼠标 · WASD 自由探索
+            </div>
+          </>
         )}
       </Html>
 
@@ -492,6 +649,8 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext }) {
 
 export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNext }) {
   const [pointerLocked, setPointerLocked] = useState(false);
+  const [activeStory, setActiveStory] = useState(null);
+  const storyCloseRef = useRef(null);
 
   useEffect(() => {
     const onLockChange = () => {
@@ -500,6 +659,34 @@ export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNe
     document.addEventListener('pointerlockchange', onLockChange);
     return () => document.removeEventListener('pointerlockchange', onLockChange);
   }, []);
+
+  const handleTriggerStory = () => {
+    setActiveStory('door_part1');
+  };
+
+  // BGM 随视觉小说状态淡入淡出
+  useEffect(() => {
+    const bgmAudio = window.__mainBgmAudio;
+    if (!bgmAudio) return;
+
+    if (activeStory) {
+      gsap.to(bgmAudio, { volume: 0, duration: 1.5, ease: 'power2.inOut' });
+    } else {
+      gsap.to(bgmAudio, { volume: 0.5, duration: 2, ease: 'power2.inOut' });
+    }
+  }, [activeStory]);
+
+  const handleCloseStory = () => {
+    // 利用关闭故事的这次点击，立刻向浏览器申请重新锁定鼠标
+    if (document.body.requestPointerLock) {
+      document.body.requestPointerLock();
+    }
+
+    setActiveStory(null);
+    if (storyCloseRef.current) {
+      storyCloseRef.current();
+    }
+  };
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
@@ -513,10 +700,15 @@ export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNe
           state.scene.background = new THREE.Color(0, 0, 0);
         }}
       >
-        <PointCloudStage modelPath={modelPath} onNext={onNext} />
+        <PointCloudStage
+          modelPath={modelPath}
+          onNext={onNext}
+          onTriggerStory={handleTriggerStory}
+          storyCloseRef={storyCloseRef}
+        />
       </Canvas>
 
-      {/* 准星：Canvas 外部，PointerLock 时显示，替代被隐藏的系统光标 */}
+      {/* 准星：Canvas 外部，PointerLock 时显示 */}
       {pointerLocked && (
         <div
           style={{
@@ -545,6 +737,14 @@ export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNe
             <circle cx="24" cy="24" r="10" />
           </svg>
         </div>
+      )}
+
+      {/* 视觉小说播放器：Canvas 外部，平级渲染 */}
+      {activeStory && (
+        <VisualNovelPlayer
+          story={storyData[activeStory]}
+          onClose={handleCloseStory}
+        />
       )}
     </div>
   );

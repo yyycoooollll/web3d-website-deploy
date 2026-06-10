@@ -15,61 +15,80 @@ import { Html } from '@react-three/drei';
  * @param {boolean} isRead - 是否为已读状态（降低透明度）
  */
 export default function SpatialIcon({ position, onClick, isRead = false }) {
-  const [hovered, setHovered] = useState(false);
+    const [hovered, setHovered] = useState(false);
 
-  return (
-    <group position={position}>
-      {/* 1. 隐形 3D 碰撞盒：代替 HTML 接收鼠标/准星事件 */}
-      <mesh
-        onClick={(e) => {
-          e.stopPropagation();
-          onClick();
-        }}
-        onPointerOver={() => setHovered(true)}
-        onPointerOut={() => setHovered(false)}
-      >
-        <sphereGeometry args={[0.4, 16, 16]} />
-        <meshBasicMaterial visible={false} />
-      </mesh>
+    return (
+        <group position={position}>
+            {/* 1. 隐形 3D 碰撞盒：代替 HTML 接收鼠标/准星事件 */}
+            <mesh
+                onClick={(e) => {
+                    e.stopPropagation();
+                    console.log('[SpatialIcon] 碰撞盒被点击！');
+                    onClick();
+                }}
+                onPointerDown={(e) => {
+                    e.stopPropagation();
+                    console.log('[SpatialIcon] 碰撞盒 pointerDown！');
+                    onClick();
+                }}
+                onPointerOver={() => setHovered(true)}
+                onPointerOut={() => setHovered(false)}
+            >
+                <sphereGeometry args={[2.0, 16, 16]} />
+                <meshBasicMaterial visible={false} />
+            </mesh>
 
-      {/* 2. 纯视觉 HTML 渲染层：剥夺所有鼠标交互 */}
-      <Html center distanceFactor={8} zIndexRange={[100, 0]} style={{ pointerEvents: 'none' }}>
-        <div
-          style={{
-            width: '60px',
-            height: '60px',
-            borderRadius: '50%',
-            backgroundColor: 'rgba(150, 150, 150, 0.4)',
-            backdropFilter: 'blur(4px)',
-            border: '2px solid rgba(255, 255, 255, 0.2)',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            transition: 'all 0.3s ease',
-            opacity: isRead ? 0.5 : 1,
-            transform: hovered ? 'scale(1.2)' : 'scale(1)',
-            boxShadow: hovered
-              ? '0 0 25px rgba(255,255,255,0.8)'
-              : '0 0 15px rgba(0,0,0,0.5)',
-          }}
-        >
-          {/* 引号 SVG 图标 */}
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{ color: 'rgba(255,255,255,0.8)' }}
-          >
-            <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z" />
-            <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z" />
-          </svg>
-        </div>
-      </Html>
-    </group>
-  );
+            {/* 2. 纯视觉 HTML 渲染层：萤火虫 / 记忆星火特效 */}
+            <Html center distanceFactor={8} zIndexRange={[100, 0]} style={{ pointerEvents: 'none' }}>
+                <style>{`
+                    @keyframes fireflyPulse {
+                        0% {
+                            transform: scale(0.85);
+                            opacity: 0.6;
+                            box-shadow: 0 0 15px rgba(255, 210, 120, 0.3), 0 0 30px rgba(255, 210, 120, 0.1);
+                        }
+                        100% {
+                            transform: scale(1.15);
+                            opacity: 1;
+                            box-shadow: 0 0 25px rgba(255, 210, 120, 0.8), 0 0 60px rgba(255, 210, 120, 0.4);
+                        }
+                    }
+                `}</style>
+
+                <div
+                    style={{
+                        width: '45px',
+                        height: '45px',
+                        borderRadius: '50%',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        background:
+                            'radial-gradient(circle, rgba(255,240,200,0.95) 0%, rgba(255,210,120,0.5) 40%, rgba(0,0,0,0) 70%)',
+                        animation: hovered ? 'none' : 'fireflyPulse 1.8s infinite alternate ease-in-out',
+                        transform: hovered ? 'scale(1.4)' : 'scale(1)',
+                        boxShadow: hovered
+                            ? '0 0 40px rgba(255, 210, 120, 1), 0 0 80px rgba(255, 210, 120, 0.6)'
+                            : 'none',
+                        transition:
+                            'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease',
+                        opacity: isRead ? 0.2 : 1,
+                    }}
+                >
+                    <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="rgba(255,255,255,0.9)"
+                        style={{
+                            transform: hovered ? 'rotate(90deg)' : 'rotate(0deg)',
+                            transition: 'transform 0.6s ease',
+                        }}
+                    >
+                        <path d="M12 0C12 0 12 10 24 12C24 12 12 14 12 24C12 24 12 14 0 12C12 12 12 10 12 0Z" />
+                    </svg>
+                </div>
+            </Html>
+        </group>
+    );
 }

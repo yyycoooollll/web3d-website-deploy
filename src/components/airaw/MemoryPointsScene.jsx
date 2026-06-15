@@ -664,15 +664,17 @@ export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNe
     setActiveStory('door_part1');
   };
 
-  // BGM 随视觉小说状态淡入淡出
+  // BGM 随视觉小说状态淡入淡出（main + door 双轨）
   useEffect(() => {
-    const bgmAudio = window.__mainBgmAudio;
-    if (!bgmAudio) return;
+    const mainAudio = window.__mainBgmAudio;
+    const doorAudio = window.__doorBgmAudio;
 
     if (activeStory) {
-      gsap.to(bgmAudio, { volume: 0, duration: 1.5, ease: 'power2.inOut' });
+      if (mainAudio) { mainAudio._storyTargetVolume = 0; gsap.to(mainAudio, { volume: 0, duration: 1.5, ease: 'power2.inOut' }); }
+      if (doorAudio) { doorAudio._storyTargetVolume = 0.15; gsap.to(doorAudio, { volume: 0.15, duration: 2, ease: 'power2.inOut' }); }
     } else {
-      gsap.to(bgmAudio, { volume: 0.5, duration: 2, ease: 'power2.inOut' });
+      if (mainAudio) { mainAudio._storyTargetVolume = 0.5; gsap.to(mainAudio, { volume: 0.5, duration: 2, ease: 'power2.inOut' }); }
+      if (doorAudio) { doorAudio._storyTargetVolume = 1.0; gsap.to(doorAudio, { volume: 1.0, duration: 2, ease: 'power2.inOut' }); }
     }
   }, [activeStory]);
 

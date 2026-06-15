@@ -22,6 +22,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
 
   const currentSlide = story[currentIndex];
   const flipAudioRef = useRef(null);
+  const rainAudioRef = useRef(null);
   const [fadingOut, setFadingOut] = useState(false);
   const timerRef = useRef(null);
 
@@ -35,6 +36,17 @@ export default function VisualNovelPlayer({ story, onClose }) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+  }, []);
+
+  // 组件卸载时清理雨声音效
+  useEffect(() => {
+    return () => {
+      if (rainAudioRef.current) {
+        rainAudioRef.current.pause();
+        rainAudioRef.current.currentTime = 0;
+        rainAudioRef.current = null;
+      }
+    };
   }, []);
 
   // 翻页函数
@@ -64,6 +76,17 @@ export default function VisualNovelPlayer({ story, onClose }) {
     if (img.includes('chapter2-02')) {
       const cry = new Audio('/audio/crying sound.mp3');
       cry.play().catch(() => { });
+    }
+
+    // chapter2-08: 下雨音效，从出现后一直播放到故事结束
+    if (img.includes('chapter2-08')) {
+      if (!rainAudioRef.current) {
+        const rain = new Audio('/audio/rain.mp3');
+        rain.loop = true;
+        rain.volume = 0.65;
+        rain.play().catch(() => { });
+        rainAudioRef.current = rain;
+      }
     }
 
     return () => {

@@ -47,15 +47,16 @@ export default function AudioManager({ bgmStage, audioUnlocked = false }) {
         audio._fadingOut = false;
         if (!audios.current[key]?.shouldBePlaying) return;
 
-        // 5s 留白后淡入重播
+        // 5s 留白后淡入重播（尊重外部设置的目标音量）
         setTimeout(() => {
           if (audios.current[key]?.shouldBePlaying) {
             audio.currentTime = 0;
             audio.play().catch(() => { });
+            const targetVol = audio._storyTargetVolume ?? 1;
             const t1 = Date.now();
             const fadeIn = () => {
               const p = Math.min((Date.now() - t1) / 2000, 1);
-              audio.volume = p;
+              audio.volume = p * targetVol;
               if (p < 1) { requestAnimationFrame(fadeIn); }
             };
             fadeIn();
@@ -67,6 +68,11 @@ export default function AudioManager({ bgmStage, audioUnlocked = false }) {
         instance: audio,
         shouldBePlaying: false,
       };
+
+      // 将 door 音频暴露到 window，供 MemoryPointsScene 直接控制音量
+      if (key === 'door') {
+        window.__doorBgmAudio = audio;
+      }
     });
 
     return () => {
@@ -112,8 +118,9 @@ export default function AudioManager({ bgmStage, audioUnlocked = false }) {
         track.shouldBePlaying = true;
         audio.play().catch(() => { });
 
+        const targetVol = audio._storyTargetVolume ?? 1;
         gsap.to(audio, {
-          volume: 1.0,
+          volume: targetVol,
           duration: 3,
           ease: 'power2.inOut',
         });

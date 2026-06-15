@@ -190,17 +190,10 @@ export default function AIRawScene() {
   const [narrationFadeOut, setNarrationFadeOut] = useState(false);
 
   useEffect(() => {
-    const timer1 = window.setTimeout(() => {
-      setIsIntroDone(true);
-    }, 5000);
-
-    const timer2 = window.setTimeout(() => {
-      setShowChapter1(true);
-    }, 5000);
+    setIsIntroDone(true);
+    setShowChapter1(true);
 
     return () => {
-      window.clearTimeout(timer1);
-      window.clearTimeout(timer2);
       if (transitionTimerRef.current !== null) {
         window.clearTimeout(transitionTimerRef.current);
       }
@@ -500,16 +493,7 @@ export default function AIRawScene() {
 
   const startTransition = () => {
     if (scene !== 'intro') return;
-    // require one full loop of the intro video before allowing enter
-    if (!allowEnter) return;
     setScene('transition');
-    // stop chapter background audio when entering transition
-    if (videoRef.current) {
-      try {
-        videoRef.current.muted = true;
-        videoRef.current.pause();
-      } catch (e) { }
-    }
     transitionTimerRef.current = window.setTimeout(() => {
       setScene('depth');
     }, 1200);
@@ -572,55 +556,6 @@ export default function AIRawScene() {
         transition={{ duration: scene === 'depth' ? 0.65 : 0.5, ease: 'easeInOut' }}
         className="absolute inset-0 z-10"
       >
-        <motion.video
-          ref={videoRef}
-          src={videoSrc}
-          autoPlay
-          loop
-          muted={false}
-          preload="auto"
-          playsInline
-          onError={handleVideoError}
-          onCanPlay={clearVideoError}
-          onLoadedData={clearVideoError}
-          animate={{
-            filter: isIntroDone
-              ? 'grayscale(100%) contrast(132%) brightness(118%)'
-              : 'grayscale(0%) contrast(100%) brightness(100%)',
-          }}
-          transition={{ duration: 2, ease: 'easeInOut' }}
-          className="h-full w-full object-cover"
-        />
-
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: isIntroDone ? 0.58 : 0 }}
-          transition={{ duration: 2 }}
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(255,255,255,0.86)_100%)]"
-        />
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: isIntroDone ? 0.22 : 0 }}
-          transition={{ duration: 2 }}
-          className="pointer-events-none absolute inset-0 bg-black"
-        />
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: isIntroDone ? 0.9 : 0 }}
-          transition={{ duration: 2.4 }}
-          className="pointer-events-none absolute inset-x-[-8%] top-[-6vh] h-[32vh] bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.5)_0%,rgba(255,255,255,0.16)_34%,rgba(0,0,0,0)_78%)] blur-[92px]"
-        />
-
-        {videoError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-6 text-center text-white">
-            <div>
-              <p className="text-sm uppercase tracking-[0.2em] opacity-80">Video Load Error</p>
-              <p className="mt-3 text-base md:text-lg">{videoError}</p>
-              <p className="mt-2 text-xs md:text-sm opacity-80">Current source: {videoSrc}</p>
-            </div>
-          </div>
-        )}
-
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{
@@ -724,32 +659,67 @@ export default function AIRawScene() {
 
             <AnimatePresence>
               {showChapter2 && memoryStage === 'chapter2' && (
-                <motion.button
-                  type="button"
-                  onClick={enterGlbScene}
+                <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.65, ease: 'easeInOut' }}
-                  aria-label="Enter memory deep point cloud"
-                  className="absolute inset-0 z-40 flex cursor-pointer items-center justify-center bg-black px-6 text-center"
+                  className="absolute inset-0 z-40 overflow-hidden"
                 >
-                  <div>
-                    <p className="text-[11px] uppercase tracking-[0.38em] text-white md:text-xs">Segment 02</p>
-                    <h1 className="mt-4 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
-                      Chapter 2
-                    </h1>
-                    <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
-                      wounded healer
-                    </p>
-                    <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
-                      受伤的医者
-                    </h2>
-                    <p className="mt-8 text-[10px] uppercase tracking-[0.4em] text-white/70 md:text-[11px]">
-                      进入记忆深处
-                    </p>
-                  </div>
-                </motion.button>
+                  <motion.video
+                    ref={videoRef}
+                    src={videoSrc}
+                    autoPlay
+                    loop
+                    muted
+                    preload="auto"
+                    playsInline
+                    onError={handleVideoError}
+                    onCanPlay={clearVideoError}
+                    onLoadedData={clearVideoError}
+                    className="h-full w-full object-cover"
+                    style={{
+                      filter: 'grayscale(100%) contrast(132%) brightness(118%)',
+                    }}
+                  />
+
+                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(255,255,255,0.86)_100%)]" style={{ opacity: 0.58 }} />
+                  <div className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: 0.22 }} />
+                  <div className="pointer-events-none absolute inset-x-[-8%] top-[-6vh] h-[32vh] bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.5)_0%,rgba(255,255,255,0.16)_34%,rgba(0,0,0,0)_78%)] blur-[92px]" style={{ opacity: 0.9 }} />
+
+                  {videoError && (
+                    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 px-6 text-center text-white">
+                      <div>
+                        <p className="text-sm uppercase tracking-[0.2em] opacity-80">Video Load Error</p>
+                        <p className="mt-3 text-base md:text-lg">{videoError}</p>
+                        <p className="mt-2 text-xs md:text-sm opacity-80">Current source: {videoSrc}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={enterGlbScene}
+                    aria-label="Enter memory deep point cloud"
+                    className="absolute inset-0 z-10 flex cursor-pointer items-center justify-center px-6 text-center"
+                  >
+                    <div>
+                      <p className="text-[11px] uppercase tracking-[0.38em] text-white md:text-xs">Segment 02</p>
+                      <h1 className="mt-4 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+                        Chapter 2
+                      </h1>
+                      <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
+                        wounded healer
+                      </p>
+                      <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+                        受伤的医者
+                      </h2>
+                      <p className="mt-8 text-[10px] uppercase tracking-[0.4em] text-white/70 md:text-[11px]">
+                        进入记忆深处
+                      </p>
+                    </div>
+                  </button>
+                </motion.div>
               )}
             </AnimatePresence>
 

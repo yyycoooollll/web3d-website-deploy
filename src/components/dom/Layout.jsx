@@ -4,8 +4,11 @@ import { useRef, useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { motion, AnimatePresence } from 'motion/react'
+import { Canvas } from '@react-three/fiber'
 import gsap from 'gsap'
 import useSceneStore from '@/store/sceneStore'
+import HeadParticleBackground from '@/components/airaw/HeadParticleBackground'
+import CameraController from '@/components/airaw/CameraController'
 
 const Scene = dynamic(() => import('@/components/canvas/Scene'), { ssr: false })
 
@@ -22,6 +25,7 @@ const Layout = ({ children }) => {
   const bgmRef = useRef(null)
   const clickSfxRef = useRef(null)
   const hasStartedRef = useRef(false)
+  const [isStarted, setIsStarted] = useState(false)
 
   // 判断是否为测试路由，不显示默认 Scene
   const isTestRoute = pathname?.includes('/test-') || pathname?.includes('/direct-splat') || pathname?.includes('/pure-splat') || pathname?.includes('/splat-demo')
@@ -111,7 +115,7 @@ const Layout = ({ children }) => {
         touchAction: 'auto',
       }}
     >
-      {/* Audio Splash Screen - Entry Point */}
+      {/* Audio Splash Screen - Entry Point with 3D Particle Background */}
       <AnimatePresence>
         {showAudioSplash && (
           <motion.div
@@ -120,8 +124,6 @@ const Layout = ({ children }) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.6 }}
-            onClick={handleAudioSplashClick}
-            onPointerUp={handleAudioSplashClick}
             style={{
               position: 'fixed',
               top: 0,
@@ -129,77 +131,103 @@ const Layout = ({ children }) => {
               right: 0,
               bottom: 0,
               zIndex: 9999,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               backgroundColor: 'black',
             }}
           >
-            <button
-              onClick={handleAudioSplashClick}
+            {/* Layer 1: 3D Head Particle Background */}
+            <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1 }}>
+              <Canvas>
+                <CameraController isStarted={isStarted} />
+                <ambientLight intensity={2.5} />
+                <HeadParticleBackground isStarted={isStarted} />
+              </Canvas>
+            </div>
+
+            {/* Layer 2: Click Target Overlay */}
+            <div
+              onClick={() => setIsStarted(true)}
               style={{
-                position: 'relative',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                padding: 0,
+                position: 'absolute',
+                top: 0,
+                left: 0,
                 width: '100%',
                 height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                zIndex: 2,
+                cursor: 'pointer',
+                pointerEvents: 'auto',
               }}
-              aria-label="Play audio"
+            />
+
+            {/* 耳机图标：模型居中下方，渐显 */}
+            <motion.img
+              src="/icons/headphone.png"
+              alt="headphone"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.8, duration: 1.2, ease: 'easeOut' }}
+              style={{
+                position: 'absolute',
+                left: '50%',
+                top: '60%',
+                transform: 'translate(-50%, -50%)',
+                width: '200px',
+                height: 'auto',
+                zIndex: 3,
+                pointerEvents: 'none',
+                filter: 'brightness(1.3) contrast(1.1)',
+              }}
+            />
+
+            {/* 图标下方文字 */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.0, duration: 1.4, ease: 'easeOut' }}
+              style={{
+                position: 'absolute',
+                left: '50%',
+                top: '70%',
+                transform: 'translateX(-50%)',
+                zIndex: 3,
+                pointerEvents: 'none',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '1px',
+              }}
             >
-              <motion.div
-                initial={false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 1 }}
-                style={{
-                  textAlign: 'center',
-                }}
-              >
-                <p
-                  style={{
-                    fontSize: '16px',
-                    fontFamily: 'ZiYueYingYinSong, serif',
-                    letterSpacing: '0.12em',
-                    color: 'rgba(255,255,255,0.6)',
-                    textTransform: 'uppercase',
-                    margin: 0,
-                    marginBottom: '8px',
-                  }}
-                >
-                  Click to play
-                </p>
-                <p
-                  style={{
-                    fontSize: '48px',
-                    fontFamily: 'ZiYueYingYinSong, serif',
-                    fontStyle: 'italic',
-                    letterSpacing: '0.05em',
-                    color: '#ffffff',
-                    margin: 0,
-                  }}
-                >
-                  audio
-                </p>
-              </motion.div>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 0.3 }}
-                transition={{ duration: 1.5, repeat: Infinity }}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  borderRadius: '8px',
-                  border: '1px solid rgba(255,255,255,0.2)',
-                }}
-              />
-            </button>
+              <p style={{ margin: 0, fontFamily: 'Alata, sans-serif', fontSize: '20px', color: '#FFFFFF', letterSpacing: '1px' }}>
+                Use headphones for the best experience
+              </p>
+              <p style={{ margin: 0, fontFamily: 'Noto Serif SC, serif', fontSize: '20px', color: '#FFFFFF', letterSpacing: '1px' }}>
+                佩戴耳机以获得更好的体验
+              </p>
+              <p style={{ margin: 0, fontFamily: 'Alef, sans-serif', fontSize: '15px', color: '#C0C1BD', marginTop: '4px' }}>
+                This precious family memory that I want to write it down.
+              </p>
+              <p style={{ margin: 0, fontFamily: 'Noto Serif SC, serif', fontSize: '15px', color: '#C0C1BD' }}>
+                这是一段珍贵的家族记忆，我想要把它记录下来
+              </p>
+              <p style={{ margin: 0, fontFamily: 'Signatura, cursive', fontSize: '28px', fontWeight: 600, color: '#8E4C43', marginTop: '12px' }}>
+                2026 Graduation artwork by{' '}
+                <span style={{ color: '#FFFFFF' }}>Yunyou Ye</span>
+              </p>
+              <p style={{ margin: 0, fontFamily: 'Alef, sans-serif', fontSize: '15px', color: '#FFFFFF' }}>
+                Intereactive web
+              </p>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Font-face for Signatura */}
+      <style>{`
+        @font-face {
+          font-family: 'Signatura';
+          src: url('/fonts/Signatura-Monoline-3.ttf') format('truetype');
+        }
+      `}</style>
 
       {/* White Fade Overlay */}
       <motion.div

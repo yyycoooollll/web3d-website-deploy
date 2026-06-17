@@ -2,7 +2,9 @@
 
 import { useRef, useState, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import * as THREE from 'three';
+import ActionHint from '@/components/airaw/ActionHint';
 
 // === Canvas API 动态生成 128px 径向渐变柔光贴图 ===
 const generateGlowTexture = () => {
@@ -144,6 +146,13 @@ export default function StarfirePOI({ position, onClick, isRead = false }) {
                     map={glowTexture}
                 />
             </points>
+
+            {/* Hover 交互提示 */}
+            {hovered && (
+              <Html center position={[0, 1.2, 0]} style={{ pointerEvents: 'none' }}>
+                <ActionHint text="点击交互" />
+              </Html>
+            )}
         </group>
     );
 }

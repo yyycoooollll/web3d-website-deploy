@@ -21,47 +21,21 @@ export default function AudioManager({ bgmStage, audioUnlocked = false }) {
 
       const audio = new Audio(src);
       audio.volume = 0;
-      audio.loop = false;
-      audio._fadingOut = false;
+      audio.loop = true;
 
-      // 曲子结尾前 3 秒提前淡出，避免原生文件结尾硬切
+      // 无缝循环：在结束前 0.3s 重置到开头，避免 mp3 末尾静音间隙
+      let loopTimeout = null;
       audio.addEventListener('timeupdate', () => {
-        if (audio._fadingOut) return;
         if (!audios.current[key]?.shouldBePlaying) return;
         const remaining = audio.duration - audio.currentTime;
-        if (remaining > 0 && remaining < 3) {
-          audio._fadingOut = true;
-          const startVol = audio.volume;
-          const dur = remaining; // 用剩余的时长做淡出窗口
-          const t0 = Date.now();
-          const fade = () => {
-            const p = Math.min((Date.now() - t0) / (dur * 1000), 1);
-            audio.volume = startVol * (1 - p);
-            if (p < 1) { requestAnimationFrame(fade); }
-          };
-          fade();
+        if (remaining > 0 && remaining < 0.3 && !loopTimeout) {
+          loopTimeout = setTimeout(() => {
+            if (audios.current[key]?.shouldBePlaying) {
+              audio.currentTime = 0;
+            }
+            loopTimeout = null;
+          }, remaining * 1000);
         }
-      });
-
-      audio.addEventListener('ended', () => {
-        audio._fadingOut = false;
-        if (!audios.current[key]?.shouldBePlaying) return;
-
-        // 5s 留白后淡入重播（尊重外部设置的目标音量）
-        setTimeout(() => {
-          if (audios.current[key]?.shouldBePlaying) {
-            audio.currentTime = 0;
-            audio.play().catch(() => { });
-            const targetVol = audio._storyTargetVolume ?? 1;
-            const t1 = Date.now();
-            const fadeIn = () => {
-              const p = Math.min((Date.now() - t1) / 2000, 1);
-              audio.volume = p * targetVol;
-              if (p < 1) { requestAnimationFrame(fadeIn); }
-            };
-            fadeIn();
-          }
-        }, 5000);
       });
 
       audios.current[key] = {
@@ -116,6 +90,7 @@ export default function AudioManager({ bgmStage, audioUnlocked = false }) {
 
       if (key === targetTrackKey) {
         track.shouldBePlaying = true;
+        audio.currentTime = 0;
         audio.play().catch(() => { });
 
         const targetVol = audio._storyTargetVolume ?? 1;

@@ -7,6 +7,35 @@ import AudioManager from '@/components/airaw/AudioManager';
 import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
 import GLBWalkScene from '@/components/airaw/GLBWalkScene';
 import MemoryPointsScene from '@/components/airaw/MemoryPointsScene';
+import ActionHint from '@/components/airaw/ActionHint';
+import AltarModel from '@/components/airaw/AltarModel';
+import { Canvas } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
+import { useControls, LevaPanel, useCreateStore } from 'leva';
+
+function AltarDebugView() {
+  const levaStore = useCreateStore();
+  const { altarPos, altarRot, altarScale, lightIntensity } = useControls('Altar 调试', {
+    altarPos: { value: [0.35, -1.14, -0.75], step: 0.05 },
+    altarRot: { value: [-2, -38, 0], step: 1 },
+    altarScale: { value: 0.7, min: 0.1, max: 5, step: 0.05 },
+    lightIntensity: { value: 6.9, min: 0.5, max: 15, step: 0.1 },
+  }, { store: levaStore });
+
+  return (
+    <>
+      <color attach="background" args={['#000000']} />
+      <ambientLight intensity={lightIntensity * 0.4} />
+      <pointLight position={[3, 4, 5]} intensity={lightIntensity} color="#fff2c9" />
+      <AltarModel position={altarPos} rotation={altarRot.map(v => v * Math.PI / 180)} scale={altarScale} enablePick />
+      <Html fullscreen style={{ pointerEvents: 'none' }}>
+        <div style={{ position: 'absolute', top: 0, right: 0, zIndex: 99999, width: 320, height: '100vh', pointerEvents: 'auto' }}>
+          <LevaPanel store={levaStore} fill flat />
+        </div>
+      </Html>
+    </>
+  );
+}
 import useSceneStore from '@/store/sceneStore';
 
 const CIRCLE_DEPTH_PARAMS = {
@@ -56,6 +85,8 @@ export default function AIRawScene() {
   const circleDissolveTimerRef = useRef(null);
   const [isGlbSceneReady, setIsGlbSceneReady] = useState(false);
   const [showChapter2, setShowChapter2] = useState(false);
+  const [showChapter3, setShowChapter3] = useState(false);
+  const [debugAltar, setDebugAltar] = useState(false);
   const [stage, setStage] = useState('chapter1'); // 'chapter1' | 'chapter2' | 'chapter2_splat'
   const [memoryStage, setMemoryStage] = useState('chapter2'); // 'chapter2' | 'pointCloud'
   const [pointCloudStage, setPointCloudStage] = useState('door'); // 'door' | 'scene2'
@@ -66,36 +97,28 @@ export default function AIRawScene() {
     return 'main';
   }, [memoryStage, pointCloudStage]);
 
+  const triggerSplashReset = useSceneStore((s) => s.triggerSplashReset);
+
   const resetToIntro = () => {
+    // 回到网页最开始：触发 Layout 级别的 splash 重置
+    triggerSplashReset();
+  };
+
+  const resetToChapter1 = () => {
     setScene('intro');
     setStage('chapter1');
     setMemoryStage('chapter2');
     setPointCloudStage('door');
     setShowChapter2(false);
-    setIsDepthTransitioning(false);
-    setShowDepthText(false);
-    setShowDepthText2(false);
-    setCircleTextStage(0);
-    setCircleNarrationFadeOut(false);
-    setIsIntroDone(false);
-    if (transitionTimerRef.current !== null) {
-      window.clearTimeout(transitionTimerRef.current);
-      transitionTimerRef.current = null;
-    }
-  };
-
-  const resetToChapter1 = () => {
-    setScene('depth');
-    setStage('chapter1');
-    setMemoryStage('chapter2');
-    setPointCloudStage('door');
-    setShowChapter2(false);
+    setShowChapter3(false);
     setIsDepthTransitioning(false);
     setShowDepthText(false);
     setShowDepthText2(false);
     setCircleTextStage(0);
     setCircleNarrationFadeOut(false);
     setCurrentDepthVideo(PRIMARY_DEPTH_VIDEO_SRC);
+    setShowChapter1(true);
+    setIsIntroDone(true);
     if (depthTransitionTimerRef.current !== null) {
       window.clearTimeout(depthTransitionTimerRef.current);
       depthTransitionTimerRef.current = null;
@@ -104,15 +127,30 @@ export default function AIRawScene() {
 
   const resetToChapter2 = () => {
     setScene('depth');
-    setStage('chapter2_splat');
-    setMemoryStage('pointCloud');
+    setStage('chapter2');
+    setMemoryStage('chapter2');
     setPointCloudStage('door');
-    setShowChapter2(false);
+    setShowChapter2(true);
+    setShowChapter3(false);
     setIsDepthTransitioning(false);
     setShowDepthText(false);
     setShowDepthText2(false);
     setCircleTextStage(0);
     setCircleNarrationFadeOut(false);
+    setCurrentDepthVideo(CIRCLE_DEPTH_VIDEO_SRC);
+    if (depthTransitionTimerRef.current !== null) {
+      window.clearTimeout(depthTransitionTimerRef.current);
+      depthTransitionTimerRef.current = null;
+    }
+  };
+
+  const resetToChapter3 = () => {
+    setScene('depth');
+    setShowChapter2(false);
+    setShowChapter3(true);
+    setCircleTextStage(0);
+    setCircleNarrationFadeOut(false);
+    setIsDepthTransitioning(false);
     setCurrentDepthVideo(CIRCLE_DEPTH_VIDEO_SRC);
     if (depthTransitionTimerRef.current !== null) {
       window.clearTimeout(depthTransitionTimerRef.current);
@@ -500,12 +538,14 @@ export default function AIRawScene() {
   };
 
   const enterGlbScene = () => {
-    if (!isCircleDepthVideo || isDepthTransitioning || !showChapter2) return;
+    if (!isCircleDepthVideo || isDepthTransitioning || (!showChapter2 && !showChapter3)) return;
+    const targetStage = showChapter3 ? 'scene2' : 'door';
     setIsDepthTransitioning(true);
     setStage('chapter2_splat');
     setMemoryStage('pointCloud');
-    setPointCloudStage('door');
+    setPointCloudStage(targetStage);
     setShowChapter2(false);
+    setShowChapter3(false);
 
     if (depthTransitionTimerRef.current !== null) {
       window.clearTimeout(depthTransitionTimerRef.current);
@@ -524,8 +564,44 @@ export default function AIRawScene() {
     setStage('chapter2');
   };
 
+  const openChapter3 = () => {
+    setShowChapter2(false);
+    setShowChapter3(true);
+  };
+
+  // 暴露 Chapter3 入口给 MemoryPointsScene 空格键
+  useEffect(() => {
+    window.__enterChapter3 = () => {
+      setMemoryStage('chapter2');
+      setPointCloudStage('door');
+      setShowChapter3(true);
+    };
+    return () => { window.__enterChapter3 = null; };
+  }, []);
+
   const videoSrc = '/demo1.mp4';
   const depthVideoSrc = currentDepthVideo;
+
+  // 预加载所有深度视频，防止热更新后 video not found
+  useEffect(() => {
+    const videos = [
+      PRIMARY_DEPTH_VIDEO_SRC,
+      JIMENG_DEPTH_VIDEO_SRC,
+      VIDEO_DEPTH_VIDEO_SRC,
+      VIDEO_COLOR_VIDEO_SRC,
+      CIRCLE_DEPTH_VIDEO_SRC,
+      CIRCLE_COLOR_VIDEO_SRC,
+    ];
+    const elements = videos.map(src => {
+      const el = document.createElement('video');
+      el.preload = 'auto';
+      el.muted = true;
+      el.src = src;
+      el.load();
+      return el;
+    });
+    return () => elements.forEach(el => { el.src = ''; el.load(); });
+  }, []);
 
   const handleVideoError = () => {
     const code = videoRef.current?.error?.code;
@@ -576,6 +652,12 @@ export default function AIRawScene() {
             <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
               故事的前言
             </h2>
+            <div style={{ marginTop: '24px' }}>
+              <ActionHint text="晃动鼠标，感受空间视差" style={{ textTransform: 'none', fontSize: '13px', letterSpacing: '2px' }} />
+              <div style={{ marginTop: '6px' }}>
+                <ActionHint text="点击继续" style={{ textTransform: 'none', fontSize: '13px', letterSpacing: '2px' }} />
+              </div>
+            </div>
           </div>
         </motion.div>
 
@@ -608,7 +690,29 @@ export default function AIRawScene() {
         >
           Chapter 2
         </button>
+        <button
+          type="button"
+          onClick={resetToChapter3}
+          className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/90 transition hover:bg-white/10"
+        >
+          Chapter 3
+        </button>
       </div>
+
+      {/* Altar 调试入口：纯黑环境直接加载 altar.glb */}
+      {debugAltar && (
+        <div className="absolute inset-0 z-60 bg-black">
+          <Canvas camera={{ position: [0, 0, 3], fov: 50 }}>
+            <AltarDebugView />
+          </Canvas>
+          <button
+            onClick={() => setDebugAltar(false)}
+            className="absolute top-4 right-4 z-70 rounded-full bg-white/10 px-4 py-2 text-xs text-white/70 hover:bg-white/20"
+          >
+            关闭调试
+          </button>
+        </div>
+      )}
 
       <AnimatePresence>
         {isDepthMounted && (
@@ -719,6 +823,30 @@ export default function AIRawScene() {
                       </p>
                     </div>
                   </button>
+                </motion.div>
+              )}
+
+              {showChapter3 && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.65, ease: 'easeInOut' }}
+                  className="absolute inset-0 z-40 flex cursor-pointer items-center justify-center bg-black px-6 text-center"
+                  onClick={enterGlbScene}
+                >
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.38em] text-white md:text-xs">Segment 03</p>
+                    <h1 className="mt-4 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+                      Chapter 3
+                    </h1>
+                    <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
+                      rules of the deities
+                    </p>
+                    <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+                      神明的规则
+                    </h2>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1005,6 +1133,9 @@ export default function AIRawScene() {
                     >
                       而我的奶奶，正是这片信仰历史中的一位亲历者，一名神婆。
                     </p>
+                    <div style={{ marginTop: '20px' }}>
+                      <ActionHint text="点击继续" style={{ textTransform: 'none', fontSize: '13px', letterSpacing: '2px' }} />
+                    </div>
                   </div>
                 </motion.div>
               </>

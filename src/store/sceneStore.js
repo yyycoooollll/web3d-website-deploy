@@ -9,6 +9,7 @@ const useSceneStore = create((set) => ({
     onMapDissolveComplete: null,
     mapDissolveProgress: 0,
     audioUnlocked: false,
+    splashResetCounter: 0,
 
     setSceneState: (state) => set({ sceneState: state }),
     setShowClickTip: (show) => set({ showClickTip: show }),
@@ -18,6 +19,7 @@ const useSceneStore = create((set) => ({
     setOnMapDissolveComplete: (handler) => set({ onMapDissolveComplete: handler }),
     setMapDissolveProgress: (progress) => set({ mapDissolveProgress: progress }),
     setAudioUnlocked: (unlocked) => set({ audioUnlocked: unlocked }),
+    triggerSplashReset: () => set((s) => ({ splashResetCounter: s.splashResetCounter + 1 })),
 }))
 
 export default useSceneStore

@@ -5,13 +5,19 @@ import { Html, useGLTF, PointerLockControls, PositionalAudio } from '@react-thre
 import * as THREE from 'three';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
+import { useControls, LevaPanel, useCreateStore } from 'leva';
 import StarfirePOI from '@/components/airaw/StarfirePOI';
+import SolidArticlePOI, { ShrineIcon } from '@/components/airaw/SolidArticlePOI';
+import MagazineReader from '@/components/airaw/MagazineReader';
 import VisualNovelPlayer from '@/components/airaw/VisualNovelPlayer';
+import ActionHint from '@/components/airaw/ActionHint';
 import { storyData } from '@/data/storyData';
+import AltarModel from '@/components/airaw/AltarModel';
 
 function buildPointCloudData(rootScene) {
   const positions = [];
   const colors = [];
+  const randoms = [];
   const tempVector = new THREE.Vector3();
   const tempColor = new THREE.Color();
 
@@ -38,22 +44,39 @@ function buildPointCloudData(rootScene) {
       } else {
         colors.push(0.95, 0.93, 0.88);
       }
+
+      // 预计算随机值（等价于 shader fract(sin(...)) 但 CPU 算一次）
+      const px = tempVector.x, py = tempVector.y, pz = tempVector.z;
+      const r1 = Math.sin(px * 12.9898 + py * 78.233 + pz * 45.164) * 43758.5453;
+      const r2 = Math.sin(px * 39.1234 + py * 65.789 + pz * 33.456) * 12345.6789;
+      const r3 = Math.sin(px * 78.5432 + py * 23.456 + pz * 67.890) * 67890.1234;
+      randoms.push(r1 - Math.floor(r1), r2 - Math.floor(r2), r3 - Math.floor(r3));
     }
   });
 
   return {
     positions: new Float32Array(positions),
     colors: new Float32Array(colors),
+    randoms: new Float32Array(randoms),
   };
 }
 
-function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStory, storyCloseRef }) {
+function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStory, storyCloseRef, onArticleClick }) {
   const { camera, scene } = useThree();
-  const [cameraMode, setCameraMode] = useState('scrolling'); // 'scrolling' | 'ready' | 'animating' | 'exploring'
+  const [cameraMode, setCameraMode] = useState('scrolling');
+  const [showAltar, setShowAltar] = useState(false);
+  const levaStore = useCreateStore();
+  const { altarPos, altarRot, altarScale, lightIntensity } = useControls('Altar 模型设置', {
+    altarPos: { value: [0.35, -1.14, -0.75], step: 0.05 },
+    altarRot: { value: [-2, -38, 0], step: 1 },
+    altarScale: { value: 0.7, min: 0.1, max: 5, step: 0.05 },
+    lightIntensity: { value: 6.9, min: 0.5, max: 15, step: 0.1 },
+  }, { store: levaStore });
   const modelSrc = modelPath;
   const gltf = useGLTF(modelSrc);
   const pointsRef = useRef(null);
   const buttonRef = useRef(null);
+  const altarCameraPosRef = useRef(null);
   const materialRef = useRef(null);
   const targetProgress = useRef(0);
   const currentProgress = useRef(0);
@@ -72,12 +95,35 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
     const bufferGeometry = new THREE.BufferGeometry();
 
     if (pointCloudData.positions.length > 0) {
-      bufferGeometry.setAttribute('position', new THREE.BufferAttribute(pointCloudData.positions, 3));
-      bufferGeometry.setAttribute('color', new THREE.BufferAttribute(pointCloudData.colors, 3));
+      const rawCount = pointCloudData.positions.length / 3;
+      const isScene2 = modelSrc.includes('scene2');
+      const MAX_POINTS = isScene2 ? 150000 : Infinity;
+      const keepRatio = rawCount > MAX_POINTS ? MAX_POINTS / rawCount : 1.0;
+
+      if (keepRatio < 1.0) {
+        const newPos = [];
+        const newCol = [];
+        const newRand = [];
+        for (let i = 0; i < rawCount; i++) {
+          if (Math.random() <= keepRatio) {
+            const i3 = i * 3;
+            newPos.push(pointCloudData.positions[i3], pointCloudData.positions[i3 + 1], pointCloudData.positions[i3 + 2]);
+            newCol.push(pointCloudData.colors[i3], pointCloudData.colors[i3 + 1], pointCloudData.colors[i3 + 2]);
+            newRand.push(pointCloudData.randoms[i3], pointCloudData.randoms[i3 + 1], pointCloudData.randoms[i3 + 2]);
+          }
+        }
+        bufferGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(newPos), 3));
+        bufferGeometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(newCol), 3));
+        bufferGeometry.setAttribute('aRand', new THREE.BufferAttribute(new Float32Array(newRand), 3));
+      } else {
+        bufferGeometry.setAttribute('position', new THREE.BufferAttribute(pointCloudData.positions, 3));
+        bufferGeometry.setAttribute('color', new THREE.BufferAttribute(pointCloudData.colors, 3));
+        bufferGeometry.setAttribute('aRand', new THREE.BufferAttribute(pointCloudData.randoms, 3));
+      }
     }
 
     return bufferGeometry;
-  }, [pointCloudData]);
+  }, [pointCloudData, modelSrc]);
 
   const boundingBox = useMemo(() => {
     if (geometry && geometry.attributes.position) {
@@ -110,11 +156,8 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
       vertexShader: `
         uniform float uProgress;
         uniform float uTime;
+        attribute vec3 aRand;
         varying vec3 vColor;
-
-        float hash(vec3 p) {
-          return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
-        }
 
         void main() {
           #ifdef USE_COLOR
@@ -123,9 +166,9 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
             vColor = vec3(1.0);
           #endif
 
-          float n1 = hash(position);
-          float n2 = hash(position + vec3(1.0));
-          float n3 = hash(position + vec3(2.0));
+          float n1 = aRand.x;
+          float n2 = aRand.y;
+          float n3 = aRand.z;
 
           vec3 randomOffset = vec3(n1 - 0.5, n2 - 0.5, n3 - 0.5) * 30.0;
           vec3 chaoticMovement = vec3(
@@ -159,8 +202,9 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
 
           if (dist > 0.5) discard;
 
-          float alpha = smoothstep(0.5, 0.1, dist);
-          gl_FragColor = vec4(vColor, alpha * 0.9);
+          float alpha = smoothstep(0.5, 0.3, dist) * 0.9;
+          if (alpha < 0.1) discard;
+          gl_FragColor = vec4(vColor, alpha);
         }
       `,
       depthWrite: true,
@@ -479,170 +523,282 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
     }
   });
 
-  // 键盘后备：在探索模式下按 E 键触发 POI 交互（含运镜）
+  // 键盘：E 键触发 POI，空格键进入下一阶段
+  // 使用 ref 保持 cameraMode 最新，避免闭包过期；不使用 onNext 依赖（handleKeyDown 无需它）
+  const cameraModeRef = useRef(cameraMode);
+  cameraModeRef.current = cameraMode;
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'e' || e.key === 'E') {
-        if (cameraMode === 'exploring') {
-          console.log('[键盘] E 键触发 POI');
+        if (cameraModeRef.current === 'exploring') {
           handleIconClickLocal();
+        }
+      }
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (cameraModeRef.current === 'exploring' && typeof window.__enterChapter3 === 'function') {
+          window.__enterChapter3();
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cameraMode]);
+  }, []);
 
   return (
     <>
-      <ambientLight intensity={1.0} />
-      <pointLight position={[4, 6, 8]} intensity={1.1} color="#fff2c9" />
+      {showAltar && modelSrc.includes('scene2') ? (
+        <>
+          <color attach="background" args={['#000000']} />
+          <ambientLight intensity={lightIntensity * 0.4} />
+          <pointLight position={[3, 4, 5]} intensity={lightIntensity} color="#fff2c9" />
+          <AltarModel position={altarPos} rotation={altarRot.map(v => v * Math.PI / 180)} scale={altarScale} enablePick />
+          <Html fullscreen style={{ pointerEvents: 'none' }}>
+            <div style={{ position: 'absolute', top: 0, right: 0, zIndex: 99999, width: 320, height: '100vh', pointerEvents: 'auto' }}>
+              <LevaPanel store={levaStore} fill flat />
+            </div>
+            <div style={{ position: 'absolute', bottom: '8%', left: '50%', transform: 'translateX(-50%)', pointerEvents: 'auto' }}>
+              <ActionHint text="点击返回场景" />
+              <button
+                onClick={() => {
+                  setShowAltar(false);
+                  setCameraMode('exploring');
+                  if (altarCameraPosRef.current) {
+                    gsap.to(camera.position, { x: altarCameraPosRef.current.x, y: altarCameraPosRef.current.y, z: altarCameraPosRef.current.z, duration: 1.5, ease: 'power2.inOut' });
+                  }
+                }}
+                style={{
+                  display: 'block',
+                  margin: '0 auto',
+                  appearance: 'none',
+                  border: '1px solid rgba(255,255,255,0.3)',
+                  background: 'rgba(0,0,0,0.5)',
+                  color: '#fff',
+                  borderRadius: '8px',
+                  padding: '8px 20px',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  letterSpacing: '2px',
+                }}
+              >
+                返回
+              </button>
+            </div>
+          </Html>
+        </>
+      ) : (
+        <>
+          <ambientLight intensity={1.0} />
+          <pointLight position={[4, 6, 8]} intensity={1.1} color="#fff2c9" />
 
-      <group position={groupPosition}>
-        <points
-          key={modelSrc}
-          ref={pointsRef}
-          geometry={geometry}
-          onClick={(e) => {
-            e.stopPropagation();
+          <group position={groupPosition}>
+            <points
+              key={modelSrc}
+              ref={pointsRef}
+              geometry={geometry}
+              onClick={(e) => {
+                e.stopPropagation();
 
-            // e.point = 射线与点云的交点（世界坐标），即你鼠标点击的 3D 位置
-            console.log(
-              `[🎯 坐标已拾取] position={[${e.point.x.toFixed(3)}, ${e.point.y.toFixed(3)}, ${e.point.z.toFixed(3)}]}`
-            );
+                // e.point = 射线与点云的交点（世界坐标），即你鼠标点击的 3D 位置
+                console.log(
+                  `[🎯 坐标已拾取] position={[${e.point.x.toFixed(3)}, ${e.point.y.toFixed(3)}, ${e.point.z.toFixed(3)}]}`
+                );
 
-            // 辅助诊断：打印命中点索引、实际点位置、相机位置和距离
-            const idx = e.index; // 被命中点在 geometry 中的索引
-            const posAttr = geometry.attributes.position;
-            const actualX = posAttr.getX(idx);
-            const actualY = posAttr.getY(idx);
-            const actualZ = posAttr.getZ(idx);
-            const cam = e.camera;
-            const dist = cam.position.distanceTo(e.point);
+                // 辅助诊断：打印命中点索引、实际点位置、相机位置和距离
+                const idx = e.index; // 被命中点在 geometry 中的索引
+                const posAttr = geometry.attributes.position;
+                const actualX = posAttr.getX(idx);
+                const actualY = posAttr.getY(idx);
+                const actualZ = posAttr.getZ(idx);
+                const cam = e.camera;
+                const dist = cam.position.distanceTo(e.point);
 
-            console.log(
-              `[🔍 诊断] 命中点索引=${idx} | 实际点位置=(${actualX.toFixed(2)}, ${actualY.toFixed(2)}, ${actualZ.toFixed(2)}) | 相机位置=(${cam.position.x.toFixed(2)}, ${cam.position.y.toFixed(2)}, ${cam.position.z.toFixed(2)}) | 距离=${dist.toFixed(2)}`
-            );
-          }}
-        >
-          <primitive object={material} attach="material" />
-        </points>
-      </group>
-
-      {/* 只有在探索模式时才显示空间 UI 图标 */}
-      {cameraMode === 'exploring' && (
-        <StarfirePOI
-          key="door-poi"
-          position={[5.37, -0.72, -7.66]}
-          onClick={handleIconClickLocal}
-          isRead={false}
-        />
-      )}
-
-      {/* 3D 空间虫鸣音频 */}
-      <PositionalAudio
-        url="/audio/night-insects.mp3"
-        distance={3}
-        loop
-        autoplay
-        position={[0, 0, 0]}
-      />
-
-      {cameraMode === 'exploring' && <PointerLockControls ref={pointerLockRef} />}
-
-      <Html fullscreen style={{ pointerEvents: 'none' }}>
-        <div
-          ref={buttonRef}
-          style={{
-            position: 'absolute',
-            left: '50%',
-            bottom: '7%',
-            transform: 'translateX(-50%)',
-            pointerEvents: 'auto',
-          }}
-        >
-          {cameraMode === 'ready' && (
-            <button
-              type="button"
-              onClick={handleEnterHouse}
-              style={{
-                appearance: 'none',
-                border: 'none',
-                background: 'rgba(10, 10, 10, 0.56)',
-                color: '#f5efe2',
-                borderRadius: '999px',
-                padding: '10px 16px',
-                cursor: 'pointer',
-                fontSize: '12px',
-                letterSpacing: '0.18em',
-                textTransform: 'uppercase',
-                boxShadow: '0 10px 24px rgba(0, 0, 0, 0.22)',
-                backdropFilter: 'blur(8px)',
-                transition: 'all 0.3s',
+                console.log(
+                  `[🔍 诊断] 命中点索引=${idx} | 实际点位置=(${actualX.toFixed(2)}, ${actualY.toFixed(2)}, ${actualZ.toFixed(2)}) | 相机位置=(${cam.position.x.toFixed(2)}, ${cam.position.y.toFixed(2)}, ${cam.position.z.toFixed(2)}) | 距离=${dist.toFixed(2)}`
+                );
               }}
             >
-              走进老屋
-            </button>
+              <primitive object={material} attach="material" />
+            </points>
+          </group>
+
+          {/* 只有在探索模式时才显示交互节点 */}
+          {cameraMode === 'exploring' && (
+            <>
+              {modelSrc.includes('scene2') ? (
+                <>
+                  {/* Scene2: 神坛观察 POI（简化为实心圆形设计） */}
+                  <SolidArticlePOI
+                    key="scene2-altar"
+                    position={[1.5, 0, 1.0]}
+                    shape="circle"
+                    icon={<ShrineIcon />}
+                    name="神坛"
+                    onClick={() => {
+                      if (cameraMode !== 'exploring') return;
+                      if (document.pointerLockElement) document.exitPointerLock();
+                      if (typeof window.__enterAltar === 'function') {
+                        window.__enterAltar();
+                      }
+                    }}
+                  />
+                  {/* Scene2: 实心文献 POI */}
+                  <SolidArticlePOI
+                    key="scene2-article"
+                    position={[-1.5, 0.5, -0.8]}
+                    name="学术档案：巫病"
+                    onClick={() => {
+                      if (cameraMode !== 'exploring') return;
+                      if (document.pointerLockElement) document.exitPointerLock();
+                      if (typeof onArticleClick === 'function') onArticleClick();
+                    }}
+                  />
+                </>
+              ) : (
+                /* Door: 原有视觉小说 POI */
+                <StarfirePOI
+                  key="door-poi"
+                  position={[5.37, -0.72, -7.66]}
+                  onClick={handleIconClickLocal}
+                  isRead={false}
+                />
+              )}
+            </>
           )}
-        </div>
-        {cameraMode === 'exploring' && (
-          <div
-            onClick={handleNavigateNext}
-            style={{
-              position: 'fixed',
-              top: '50vh',
-              right: '40px',
-              transform: 'translateY(-50%)',
-              zIndex: 1000,
-              pointerEvents: 'auto',
-              cursor: typeof onNext === 'function' ? 'pointer' : 'default',
-              fontSize: '40px',
-              color: 'rgba(255,255,255,0.6)',
-              textShadow: '0 0 10px rgba(0,0,0,0.8)',
-              transition: 'color 0.3s',
-              userSelect: 'none',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = 'white';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = 'rgba(255,255,255,0.6)';
-            }}
-          >
-            {'❱'}
-          </div>
-        )}
-        {cameraMode === 'exploring' && (
-          <>
+
+          {/* 3D 空间虫鸣音频 */}
+          <PositionalAudio
+            url="/audio/night-insects.mp3"
+            distance={3}
+            loop
+            autoplay
+            position={[0, 0, 0]}
+          />
+
+          {cameraMode === 'exploring' && <PointerLockControls ref={pointerLockRef} />}
+
+          <Html fullscreen style={{ pointerEvents: 'none' }}>
+            {/* 滚动凝聚提示（前 3 秒显示） */}
+            {cameraMode === 'scrolling' && (
+              <div style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                textAlign: 'center',
+                pointerEvents: 'none',
+                animation: 'fadeOutHint 3s forwards',
+              }}>
+                <p style={{ margin: 0, color: '#fff', fontSize: '18px', letterSpacing: '3px', textShadow: '0 0 10px rgba(0,0,0,0.8)' }}>
+                  滚动鼠标凝聚粒子
+                </p>
+                {!modelSrc.includes('scene2') && (
+                  <p style={{ margin: '10px 0 0 0', color: 'rgba(255,255,255,0.5)', fontSize: '13px', letterSpacing: '2px' }}>
+                    探索完毕后 按空格键 进入下一章节
+                  </p>
+                )}
+              </div>
+            )}
             <style>{`
+          @keyframes fadeOutHint {
+            0%, 70% { opacity: 1; }
+            100% { opacity: 0; pointer-events: none; }
+          }
+        `}</style>
+            <div
+              ref={buttonRef}
+              style={{
+                position: 'absolute',
+                left: '50%',
+                bottom: '7%',
+                transform: 'translateX(-50%)',
+                pointerEvents: 'auto',
+              }}
+            >
+              {cameraMode === 'ready' && (
+                <button
+                  type="button"
+                  onClick={handleEnterHouse}
+                  style={{
+                    appearance: 'none',
+                    border: 'none',
+                    background: 'rgba(10, 10, 10, 0.56)',
+                    color: '#f5efe2',
+                    borderRadius: '999px',
+                    padding: '14px 32px',
+                    cursor: 'pointer',
+                    fontSize: '16px',
+                    letterSpacing: '0.18em',
+                    textTransform: 'uppercase',
+                    boxShadow: '0 10px 24px rgba(0, 0, 0, 0.22)',
+                    backdropFilter: 'blur(8px)',
+                    transition: 'all 0.3s',
+                  }}
+                >
+                  enter
+                </button>
+              )}
+            </div>
+            {cameraMode === 'exploring' && (
+              <div
+                onClick={handleNavigateNext}
+                style={{
+                  position: 'fixed',
+                  top: '50vh',
+                  right: '40px',
+                  transform: 'translateY(-50%)',
+                  zIndex: 1000,
+                  pointerEvents: 'auto',
+                  cursor: typeof onNext === 'function' ? 'pointer' : 'default',
+                  fontSize: '40px',
+                  color: 'rgba(255,255,255,0.6)',
+                  textShadow: '0 0 10px rgba(0,0,0,0.8)',
+                  transition: 'color 0.3s',
+                  userSelect: 'none',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.color = 'white';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.color = 'rgba(255,255,255,0.6)';
+                }}
+              >
+                {'❱'}
+              </div>
+            )}
+            {cameraMode === 'exploring' && (
+              <>
+                <style>{`
               @keyframes fadeOutHint {
                 0% { opacity: 0.6; }
                 70% { opacity: 0.6; }
                 100% { opacity: 0; pointer-events: none; }
               }
             `}</style>
-            <div
-              style={{
-                position: 'absolute',
-                top: '50%',
-                left: '50%',
-                transform: 'translate(-50%, -50%)',
-                pointerEvents: 'none',
-                color: 'rgba(255, 255, 255, 0.6)',
-                textShadow: '0 0 5px black',
-                fontSize: '12px',
-                letterSpacing: '0.12em',
-                textAlign: 'center',
-                animation: 'fadeOutHint 4s forwards',
-              }}
-            >
-              点击画面锁定鼠标 · WASD 自由探索
-            </div>
-          </>
-        )}
-      </Html>
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    pointerEvents: 'none',
+                    color: 'rgba(255, 255, 255, 0.6)',
+                    textShadow: '0 0 5px black',
+                    fontSize: '12px',
+                    letterSpacing: '0.12em',
+                    textAlign: 'center',
+                    animation: 'fadeOutHint 4s forwards',
+                  }}
+                >
+                  点击画面锁定鼠标 · WASD 自由探索
+                </div>
+              </>
+            )}
+          </Html>
 
-
+        </>
+      )}
     </>
   );
 }
@@ -650,6 +806,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
 export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNext }) {
   const [pointerLocked, setPointerLocked] = useState(false);
   const [activeStory, setActiveStory] = useState(null);
+  const [isArticleOpen, setIsArticleOpen] = useState(false);
   const storyCloseRef = useRef(null);
 
   useEffect(() => {
@@ -707,8 +864,12 @@ export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNe
           onNext={onNext}
           onTriggerStory={handleTriggerStory}
           storyCloseRef={storyCloseRef}
+          onArticleClick={() => setIsArticleOpen(true)}
         />
       </Canvas>
+
+      {/* 文献阅读器 */}
+      {isArticleOpen && <MagazineReader onClose={() => setIsArticleOpen(false)} />}
 
       {/* 准星：Canvas 外部，PointerLock 时显示 */}
       {pointerLocked && (

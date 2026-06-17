@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import ActionHint from '@/components/airaw/ActionHint';
 
 /**
  * VisualNovelPlayer — 全屏视觉小说播放器（Bizarro 纸张飞出特效）
@@ -337,22 +338,18 @@ export default function VisualNovelPlayer({ story, onClose }) {
             {currentSlide.text}
           </div>
 
-          {/* 弹跳提示箭头：绝对定位，脱离文档流，悬挂在字幕下方 */}
+          {/* 翻页提示 */}
           {!isLast && !sameImage && (
             <div
               style={{
                 position: 'absolute',
-                bottom: '-40px',
+                bottom: '-50px',
                 left: 0,
                 width: '100%',
                 textAlign: 'center',
-                color: 'rgba(255,255,255,0.8)',
-                animation: 'bounceIndicator 2s ease-in-out infinite',
-                pointerEvents: 'none',
-                fontSize: '20px',
               }}
             >
-              ﹀
+              <ActionHint text="点击继续" />
             </div>
           )}
         </div>

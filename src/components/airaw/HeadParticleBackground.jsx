@@ -118,12 +118,14 @@ export default function HeadParticleBackground({
           #endif
 
           float n1 = hash(position);
+          float n2 = hash(position + vec3(1.0, 3.0, 5.0));
+          float n3 = hash(position + vec3(7.0, 11.0, 13.0));
 
           vec3 subtleBreathing = vec3(
               sin(uTime * 1.2 + n1 * 20.0),
-              cos(uTime * 1.4 + n1 * 20.0),
-              sin(uTime * 1.0 + n1 * 20.0)
-          ) * 0.015;
+              cos(uTime * 1.4 + n2 * 20.0),
+              sin(uTime * 1.0 + n3 * 20.0)
+          ) * 0.02;
 
           vec3 finalPos = position + subtleBreathing;
 

@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import AIRawScene from '@/components/airaw/AIRawScene'
+import dynamic from 'next/dynamic'
 import useSceneStore from '@/store/sceneStore'
 import styles from './page.module.css'
+
+const AIRawScene = dynamic(() => import('@/components/airaw/AIRawScene'), { ssr: false })
 
 export default function Page() {
   const [animationStage, setAnimationStage] = useState('map')

@@ -182,6 +182,7 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, 
   const [loadError, setLoadError] = useState(null);
   const materialRef = useRef(null);
   const dissolveProgressRef = useRef(0);
+  const dissolveTweenRef = useRef(null); // 跟踪当前溶解动画，用于切换视频时 kill
   const transitionInRef = useRef(0);
   const transitionTargetRef = useRef(1);
   const transitionElapsedRef = useRef(0);
@@ -192,8 +193,14 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, 
     triggerDissolve: () => {
       if (dissolveProgressRef.current >= 1) return;
 
+      // 【修复】kill 之前的溶解动画，防止旧动画污染新视频材质
+      if (dissolveTweenRef.current) {
+        dissolveTweenRef.current.kill();
+        dissolveTweenRef.current = null;
+      }
+
       const dissolveObj = { value: 0 };
-      gsap.to(dissolveObj, {
+      dissolveTweenRef.current = gsap.to(dissolveObj, {
         value: 1.0,
         duration: 3.5,
         ease: 'power2.inOut',
@@ -208,12 +215,13 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, 
   }), []);
 
   useEffect(() => {
-    // ========== 新增：视频源改变时重置溶解进度和过渡状态 ==========
+    // ========== 视频源改变时重置溶解进度、过渡状态和错误状态 ==========
     dissolveProgressRef.current = 0;
     transitionInRef.current = 0;
     transitionElapsedRef.current = 0;
     transitionTargetRef.current = 1;
     transitionDurationRef.current = 1.5;
+    setLoadError(null); // 【修复】切换视频源时清除之前的错误状态，防止旧错误遮罩覆盖新视频
     if (materialRef.current) {
       materialRef.current.uniforms.uDissolveProgress.value = 0;
       materialRef.current.uniforms.uHasColorTexture.value = false;
@@ -616,6 +624,11 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, 
     renderFrame();
 
     return () => {
+      // 【修复】kill 溶解动画，防止切换到新视频后旧动画污染新材质
+      if (dissolveTweenRef.current) {
+        dissolveTweenRef.current.kill();
+        dissolveTweenRef.current = null;
+      }
       window.cancelAnimationFrame(animationFrameId);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('resize', handleResize);

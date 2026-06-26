@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 
 const DocIcon = () => (
@@ -21,17 +21,29 @@ const ShrineIcon = () => (
 export default function SolidArticlePOI({ position, name = "文献记录", onClick, shape = 'diamond', icon }) {
     const [isHovered, setIsHovered] = useState(false);
     const isCircle = shape === 'circle';
+    const clickedRef = useRef(false);
+
+    const handleClick = (e) => {
+        if (clickedRef.current) return;
+        clickedRef.current = true;
+        e.stopPropagation();
+        onClick();
+        setTimeout(() => { clickedRef.current = false; }, 500);
+    };
 
     return (
-        <Html position={position} center zIndexRange={[100, 0]}>
+        <Html position={position} center zIndexRange={[200, 100]} style={{ pointerEvents: 'auto' }}>
             <div
-                onClick={(e) => { e.stopPropagation(); onClick(); }}
+                onClick={handleClick}
+                onPointerDown={handleClick}
                 onPointerEnter={() => setIsHovered(true)}
                 onPointerLeave={() => setIsHovered(false)}
                 style={{
                     position: 'relative', display: 'flex', alignItems: 'center', cursor: 'pointer',
                     transform: isHovered ? 'scale(1.1)' : 'scale(1)',
-                    transition: 'transform 0.3s ease'
+                    transition: 'transform 0.3s ease',
+                    pointerEvents: 'auto',
+                    userSelect: 'none',
                 }}
             >
                 {/* 实心外框：菱形或圆形 */}

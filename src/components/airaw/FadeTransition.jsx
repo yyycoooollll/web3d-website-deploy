@@ -10,7 +10,7 @@ export default function FadeTransition({ isFading, onFadeComplete }) {
       setOpacity(1);
       const timer = setTimeout(() => {
         if (onFadeComplete) onFadeComplete();
-      }, 600);
+      }, 400);
       return () => clearTimeout(timer);
     } else {
       setOpacity(0);
@@ -22,9 +22,10 @@ export default function FadeTransition({ isFading, onFadeComplete }) {
       position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
       backgroundColor: '#000',
       opacity: opacity,
-      transition: 'opacity 0.6s ease-in-out',
+      transition: 'opacity 0.5s ease-in-out',
       pointerEvents: isFading ? 'auto' : 'none',
-      zIndex: 999999,
+      display: opacity === 0 && !isFading ? 'none' : 'block',
+      zIndex: 9999999,
     }} />
   );
 }

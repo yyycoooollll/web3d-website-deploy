@@ -30,7 +30,7 @@ export default function InteractivePOI({ id, name, position, camTargetPos, camTa
     // 播放点击音效
     if (window.__clickSfx) {
       window.__clickSfx.currentTime = 0;
-      window.__clickSfx.play().catch(() => {});
+      window.__clickSfx.play().catch(() => { });
     }
 
     isAnimating.current = true;
@@ -59,7 +59,7 @@ export default function InteractivePOI({ id, name, position, camTargetPos, camTa
   };
 
   return (
-    <Html position={position} center zIndexRange={[100, 0]}>
+    <Html position={position} center zIndexRange={[100, 0]} pointerEvents="auto">
       <div
         onClick={handleClick}
         onPointerEnter={() => setIsHovered(true)}

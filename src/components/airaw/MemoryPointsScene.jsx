@@ -7,9 +7,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useControls, LevaPanel, useCreateStore } from 'leva';
 import StarfirePOI from '@/components/airaw/StarfirePOI';
-import SolidArticlePOI, { ShrineIcon } from '@/components/airaw/SolidArticlePOI';
+import ScripturePOI from '@/components/airaw/ScripturePOI';
+import ShrineMarker from '@/components/airaw/ShrineMarker';
 import MagazineReader from '@/components/airaw/MagazineReader';
+import ScrollGuide from '@/components/airaw/ScrollGuide';
+import EnterButton from '@/components/airaw/EnterButton';
 import VisualNovelPlayer from '@/components/airaw/VisualNovelPlayer';
+import useSceneStore from '@/store/sceneStore';
 import ActionHint from '@/components/airaw/ActionHint';
 import { storyData } from '@/data/storyData';
 import AltarModel from '@/components/airaw/AltarModel';
@@ -61,10 +65,24 @@ function buildPointCloudData(rootScene) {
   };
 }
 
-function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStory, storyCloseRef, onArticleClick }) {
+function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStory, storyCloseRef, onArticleClick, articleOpen }) {
   const { camera, scene } = useThree();
   const [cameraMode, setCameraMode] = useState('scrolling');
   const [showAltar, setShowAltar] = useState(false);
+  const [pointerLockSuppressed, setPointerLockSuppressed] = useState(false);
+  const pointerLockSuppressedRef = useRef(false);
+  const suppressLock = () => {
+    pointerLockSuppressedRef.current = true;
+    setPointerLockSuppressed(true);
+  };
+  const restoreLock = () => {
+    pointerLockSuppressedRef.current = false;
+    setPointerLockSuppressed(false);
+  };
+  const [hasScrolled, setHasScrolled] = useState(false);
+  const [scriptureBurst, setScriptureBurst] = useState(false);
+  const [shrineBurst, setShrineBurst] = useState(false);
+  const [showChapter3Hint, setShowChapter3Hint] = useState(false);
   const levaStore = useCreateStore();
   const { altarPos, altarRot, altarScale, lightIntensity } = useControls('Altar 模型设置', {
     altarPos: { value: [0.35, -1.14, -0.75], step: 0.05 },
@@ -84,6 +102,32 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
   const pointerLockRef = useRef(null);
   const navigatingRef = useRef(false);
   const savedCameraRef = useRef(null);
+
+  // 监听弹窗关闭 → 恢复自动锁定
+  const prevAltarActive = useRef(false);
+  useEffect(() => {
+    const unsub = useSceneStore.subscribe((state) => {
+      if (prevAltarActive.current && !state.altarActive) {
+        restoreLock();
+      }
+      prevAltarActive.current = state.altarActive;
+    });
+    return unsub;
+  }, []);
+  useEffect(() => {
+    if (!articleOpen) restoreLock();
+  }, [articleOpen]);
+  // Door 故事关闭后 cameraMode 切回 exploring → 恢复锁定 + 显示 Chapter3 提示
+  useEffect(() => {
+    if (cameraMode === 'exploring' && pointerLockSuppressedRef.current) {
+      restoreLock();
+    }
+    if (cameraMode === 'exploring' && !modelSrc.includes('scene2')) {
+      setShowChapter3Hint(true);
+      const timer = setTimeout(() => setShowChapter3Hint(false), 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [cameraMode, modelSrc]);
 
   const pointCloudData = useMemo(() => buildPointCloudData(gltf.scene), [gltf.scene]);
   const groupPosition = useMemo(
@@ -285,6 +329,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
     currentProgress.current = 0;
     navigatingRef.current = false;
     setCameraMode('scrolling');
+    setHasScrolled(false);
     camera.position.set(0, 0, 8);
     camera.rotation.set(0, 0, 0);
     camera.lookAt(0, 0, 0);
@@ -301,6 +346,13 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
     // 【关键修复】强行设置 targetProgress 为 1.0，彻底切断回退的可能性
     targetProgress.current = 1.0;
     currentProgress.current = 1.0;
+
+    // 【修复 Chapter3 POI 无法点击】在用户手势期间立即请求指针锁定，
+    // 避免动画结束后 useEffect 中 requestPointerLock 因脱离用户手势而静默失败
+    const canvas = document.querySelector('canvas');
+    if (canvas) {
+      canvas.requestPointerLock();
+    }
 
     gsap.to(camera.position, {
       z: camera.position.z - 3,
@@ -367,9 +419,8 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
 
     isAnimatingRef.current = true;
 
-    if (document.pointerLockElement) {
-      document.exitPointerLock();
-    }
+    suppressLock();
+    setTimeout(() => document.exitPointerLock(), 0);
 
     setCameraMode('animating');
 
@@ -475,6 +526,11 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
     // 原有的粒子凝聚、Lerp 和 Shader 更新逻辑，绝对保留！
     currentProgress.current = THREE.MathUtils.lerp(currentProgress.current, targetProgress.current, 0.06);
 
+    // 检测首次滚动：隐藏操作指引
+    if (!hasScrolled && currentProgress.current > 0.01) {
+      setHasScrolled(true);
+    }
+
     if (materialRef.current) {
       materialRef.current.uniforms.uProgress.value = currentProgress.current;
       materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
@@ -538,6 +594,8 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
       if (e.key === ' ') {
         e.preventDefault();
         if (cameraModeRef.current === 'exploring' && typeof window.__enterChapter3 === 'function') {
+          suppressLock();
+          document.exitPointerLock();
           window.__enterChapter3();
         }
       }
@@ -545,6 +603,24 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  // 探索模式下强制锁定指针（弹窗打开期间临时抑制）
+  useEffect(() => {
+    if (cameraMode !== 'exploring') return;
+    const canvas = document.querySelector('canvas');
+    if (!canvas) return;
+
+    const reLock = () => {
+      if (cameraModeRef.current === 'exploring' && !document.pointerLockElement && !pointerLockSuppressedRef.current) {
+        canvas.requestPointerLock();
+      }
+    };
+
+    document.addEventListener('pointerlockchange', reLock);
+    if (!document.pointerLockElement && !pointerLockSuppressedRef.current) canvas.requestPointerLock();
+
+    return () => document.removeEventListener('pointerlockchange', reLock);
+  }, [cameraMode]);
 
   return (
     <>
@@ -628,31 +704,56 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
             <>
               {modelSrc.includes('scene2') ? (
                 <>
-                  {/* Scene2: 神坛观察 POI（简化为实心圆形设计） */}
-                  <SolidArticlePOI
-                    key="scene2-altar"
+                  {/* Scene2: 不可见 3D 碰撞球 — 神坛（仅指针已锁定时响应） */}
+                  <mesh
                     position={[1.5, 0, 1.0]}
-                    shape="circle"
-                    icon={<ShrineIcon />}
-                    name="神坛"
-                    onClick={() => {
-                      if (cameraMode !== 'exploring') return;
-                      if (document.pointerLockElement) document.exitPointerLock();
-                      if (typeof window.__enterAltar === 'function') {
-                        window.__enterAltar();
-                      }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (cameraModeRef.current !== 'exploring') return;
+                      if (!document.pointerLockElement) return;
+                      setShrineBurst(true);
+                      suppressLock();
+                      // defer: 等 PointerLockControls 的 mouseup 处理完再释放
+                      setTimeout(() => document.exitPointerLock(), 0);
+                      setTimeout(() => {
+                        if (typeof window.__enterAltar === 'function') window.__enterAltar();
+                      }, 80);
                     }}
-                  />
-                  {/* Scene2: 实心文献 POI */}
-                  <SolidArticlePOI
-                    key="scene2-article"
+                  >
+                    <sphereGeometry args={[0.8, 16, 16]} />
+                    <meshBasicMaterial visible={false} />
+                  </mesh>
+                  {/* Scene2: 不可见 3D 碰撞球 — 文献（仅指针已锁定时响应） */}
+                  <mesh
                     position={[-1.5, 0.5, -0.8]}
-                    name="学术档案：巫病"
-                    onClick={() => {
-                      if (cameraMode !== 'exploring') return;
-                      if (document.pointerLockElement) document.exitPointerLock();
-                      if (typeof onArticleClick === 'function') onArticleClick();
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (cameraModeRef.current !== 'exploring') return;
+                      if (!document.pointerLockElement) return;
+                      setScriptureBurst(true);
+                      suppressLock();
+                      // defer: 等 PointerLockControls 的 mouseup 处理完再释放
+                      setTimeout(() => document.exitPointerLock(), 0);
+                      useSceneStore.getState().unlockNode('article_wubing');
+                      setTimeout(() => {
+                        if (typeof onArticleClick === 'function') onArticleClick();
+                      }, 150);
                     }}
+                  >
+                    <sphereGeometry args={[0.8, 16, 16]} />
+                    <meshBasicMaterial visible={false} />
+                  </mesh>
+                  {/* Scene2: 神坛 POI（圆形神坛设计） */}
+                  <ShrineMarker
+                    position={[1.5, 0, 1.0]}
+                    burst={shrineBurst}
+                    onBurstComplete={() => setShrineBurst(false)}
+                  />
+                  {/* Scene2: 实心文献 POI（圆形宗教文字设计） */}
+                  <ScripturePOI
+                    position={[-1.5, 0.5, -0.8]}
+                    burst={scriptureBurst}
+                    onBurstComplete={() => setScriptureBurst(false)}
                   />
                 </>
               ) : (
@@ -676,7 +777,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
             position={[0, 0, 0]}
           />
 
-          {cameraMode === 'exploring' && <PointerLockControls ref={pointerLockRef} />}
+          {cameraMode === 'exploring' && !pointerLockSuppressed && <PointerLockControls ref={pointerLockRef} />}
 
           <Html fullscreen style={{ pointerEvents: 'none' }}>
             {/* 滚动凝聚提示（前 3 秒显示） */}
@@ -688,9 +789,11 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
                 transform: 'translate(-50%, -50%)',
                 textAlign: 'center',
                 pointerEvents: 'none',
-                animation: 'fadeOutHint 3s forwards',
+                opacity: hasScrolled ? 0 : 1,
+                transition: 'opacity 0.4s ease',
               }}>
-                <p style={{ margin: 0, color: '#fff', fontSize: '18px', letterSpacing: '3px', textShadow: '0 0 10px rgba(0,0,0,0.8)' }}>
+                <ScrollGuide />
+                <p style={{ margin: '12px 0 0 0', color: '#fff', fontSize: '18px', letterSpacing: '3px', textShadow: '0 0 10px rgba(0,0,0,0.8)' }}>
                   滚动鼠标凝聚粒子
                 </p>
                 {!modelSrc.includes('scene2') && (
@@ -700,12 +803,6 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
                 )}
               </div>
             )}
-            <style>{`
-          @keyframes fadeOutHint {
-            0%, 70% { opacity: 1; }
-            100% { opacity: 0; pointer-events: none; }
-          }
-        `}</style>
             <div
               ref={buttonRef}
               style={{
@@ -717,27 +814,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
               }}
             >
               {cameraMode === 'ready' && (
-                <button
-                  type="button"
-                  onClick={handleEnterHouse}
-                  style={{
-                    appearance: 'none',
-                    border: 'none',
-                    background: 'rgba(10, 10, 10, 0.56)',
-                    color: '#f5efe2',
-                    borderRadius: '999px',
-                    padding: '14px 32px',
-                    cursor: 'pointer',
-                    fontSize: '16px',
-                    letterSpacing: '0.18em',
-                    textTransform: 'uppercase',
-                    boxShadow: '0 10px 24px rgba(0, 0, 0, 0.22)',
-                    backdropFilter: 'blur(8px)',
-                    transition: 'all 0.3s',
-                  }}
-                >
-                  enter
-                </button>
+                <EnterButton onClick={handleEnterHouse} label="Enter" />
               )}
             </div>
             {cameraMode === 'exploring' && (
@@ -793,6 +870,24 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
                 >
                   点击画面锁定鼠标 · WASD 自由探索
                 </div>
+                {/* Chapter 2 故事读完后：空格键进入 Chapter 3 */}
+                {showChapter3Hint && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '58%',
+                      left: '50%',
+                      transform: 'translate(-50%, 0)',
+                      pointerEvents: 'none',
+                      color: 'rgba(255, 255, 255, 0.5)',
+                      fontSize: '12px',
+                      letterSpacing: '2px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    按空格键进入 Chapter 3 章节
+                  </div>
+                )}
               </>
             )}
           </Html>
@@ -865,6 +960,7 @@ export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNe
           onTriggerStory={handleTriggerStory}
           storyCloseRef={storyCloseRef}
           onArticleClick={() => setIsArticleOpen(true)}
+          articleOpen={isArticleOpen}
         />
       </Canvas>
 

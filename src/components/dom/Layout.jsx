@@ -224,6 +224,13 @@ const Layout = ({ children }) => {
     return () => window.removeEventListener('click', handleClick);
   }, []);
 
+  // 禁用右键菜单
+  useEffect(() => {
+    const preventContext = (e) => e.preventDefault();
+    window.addEventListener('contextmenu', preventContext);
+    return () => window.removeEventListener('contextmenu', preventContext);
+  }, []);
+
   // Cleanup BGM on unmount
   useEffect(() => {
     return () => {

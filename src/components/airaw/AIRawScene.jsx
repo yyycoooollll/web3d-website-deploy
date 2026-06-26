@@ -8,6 +8,9 @@ import DepthVideoPointCloud from '@/components/airaw/DepthVideoPointCloud';
 import GLBWalkScene from '@/components/airaw/GLBWalkScene';
 import MemoryPointsScene from '@/components/airaw/MemoryPointsScene';
 import ActionHint from '@/components/airaw/ActionHint';
+import MouseSwayPrompt from '@/components/airaw/MouseSwayPrompt';
+import ExplorationProgress from '@/components/airaw/ExplorationProgress';
+import OperationGuide from '@/components/airaw/OperationGuide';
 import AltarModel from '@/components/airaw/AltarModel';
 import { Canvas } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
@@ -87,10 +90,12 @@ export default function AIRawScene() {
   const [showChapter2, setShowChapter2] = useState(false);
   const [showChapter3, setShowChapter3] = useState(false);
   const [debugAltar, setDebugAltar] = useState(false);
+  const [currentChapter, setCurrentChapter] = useState('chapter1');
   const [stage, setStage] = useState('chapter1'); // 'chapter1' | 'chapter2' | 'chapter2_splat'
   const [memoryStage, setMemoryStage] = useState('chapter2'); // 'chapter2' | 'pointCloud'
   const [pointCloudStage, setPointCloudStage] = useState('door'); // 'door' | 'scene2'
   const audioUnlocked = useSceneStore((s) => s.audioUnlocked);
+  const unlockedNodes = useSceneStore((s) => s.unlockedNodes);
 
   const bgmStage = useMemo(() => {
     if (memoryStage === 'pointCloud') return pointCloudStage;
@@ -105,6 +110,8 @@ export default function AIRawScene() {
   };
 
   const resetToChapter1 = () => {
+    if (document.pointerLockElement) document.exitPointerLock();
+    setCurrentChapter('chapter1');
     setScene('intro');
     setStage('chapter1');
     setMemoryStage('chapter2');
@@ -126,6 +133,8 @@ export default function AIRawScene() {
   };
 
   const resetToChapter2 = () => {
+    if (document.pointerLockElement) document.exitPointerLock();
+    setCurrentChapter('chapter2');
     setScene('depth');
     setStage('chapter2');
     setMemoryStage('chapter2');
@@ -138,6 +147,7 @@ export default function AIRawScene() {
     setCircleTextStage(0);
     setCircleNarrationFadeOut(false);
     setCurrentDepthVideo(CIRCLE_DEPTH_VIDEO_SRC);
+    useSceneStore.getState().unlockNode('chapter2_shown');
     if (depthTransitionTimerRef.current !== null) {
       window.clearTimeout(depthTransitionTimerRef.current);
       depthTransitionTimerRef.current = null;
@@ -145,13 +155,19 @@ export default function AIRawScene() {
   };
 
   const resetToChapter3 = () => {
+    if (document.pointerLockElement) document.exitPointerLock();
+    setCurrentChapter('chapter3');
     setScene('depth');
+    setStage('chapter2');
+    setMemoryStage('chapter2');
+    setPointCloudStage('door');
     setShowChapter2(false);
     setShowChapter3(true);
     setCircleTextStage(0);
     setCircleNarrationFadeOut(false);
     setIsDepthTransitioning(false);
     setCurrentDepthVideo(CIRCLE_DEPTH_VIDEO_SRC);
+    useSceneStore.getState().unlockNode('chapter3_reached');
     if (depthTransitionTimerRef.current !== null) {
       window.clearTimeout(depthTransitionTimerRef.current);
       depthTransitionTimerRef.current = null;
@@ -230,6 +246,8 @@ export default function AIRawScene() {
   useEffect(() => {
     setIsIntroDone(true);
     setShowChapter1(true);
+    setCurrentChapter('chapter1');
+    useSceneStore.getState().unlockNode('intro_shown');
 
     return () => {
       if (transitionTimerRef.current !== null) {
@@ -280,6 +298,7 @@ export default function AIRawScene() {
 
   useEffect(() => {
     if (scene === 'depth' && isPrimaryDepthVideo) {
+      useSceneStore.getState().unlockNode('depth_primary');
       depthTimerRef.current = window.setTimeout(() => {
         setShowDepthText(true);
       }, 2000);
@@ -349,6 +368,8 @@ export default function AIRawScene() {
       return undefined;
     }
 
+    useSceneStore.getState().unlockNode('depth_jimeng');
+
     // Sequence timings
     const initialDelay = 2000; // before first line
     const hold = 4500; // each sentence hold time (4.5s)
@@ -380,6 +401,7 @@ export default function AIRawScene() {
   const advanceToVideoDepth = () => {
     if (!isJimengDepthVideo || isDepthTransitioning) return;
 
+    useSceneStore.getState().unlockNode('depth_video');
     setIsDepthTransitioning(true);
     setShowDepthText(false);
     setShowDepthText2(false);
@@ -408,6 +430,7 @@ export default function AIRawScene() {
   const advanceToCircle = () => {
     if (!isVideoDepthVideo || isDepthTransitioning) return;
 
+    useSceneStore.getState().unlockNode('depth_circle');
     setIsDepthTransitioning(true);
     setShowDepthText(false);
     setShowDepthText2(false);
@@ -540,6 +563,7 @@ export default function AIRawScene() {
   const enterGlbScene = () => {
     if (!isCircleDepthVideo || isDepthTransitioning || (!showChapter2 && !showChapter3)) return;
     const targetStage = showChapter3 ? 'scene2' : 'door';
+    useSceneStore.getState().unlockNode(targetStage === 'scene2' ? 'scene2_entered' : 'door_entered');
     setIsDepthTransitioning(true);
     setStage('chapter2_splat');
     setMemoryStage('pointCloud');
@@ -560,6 +584,8 @@ export default function AIRawScene() {
 
   const openChapter2 = () => {
     if (!isCircleDepthVideo || isDepthTransitioning || showChapter2) return;
+    useSceneStore.getState().unlockNode('chapter2_shown');
+    setCurrentChapter('chapter2');
     setShowChapter2(true);
     setStage('chapter2');
   };
@@ -572,6 +598,8 @@ export default function AIRawScene() {
   // 暴露 Chapter3 入口给 MemoryPointsScene 空格键
   useEffect(() => {
     window.__enterChapter3 = () => {
+      useSceneStore.getState().unlockNode('chapter3_reached');
+      setCurrentChapter('chapter3');
       setMemoryStage('chapter2');
       setPointCloudStage('door');
       setShowChapter3(true);
@@ -652,7 +680,8 @@ export default function AIRawScene() {
             <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
               故事的前言
             </h2>
-            <div style={{ marginTop: '24px' }}>
+            <MouseSwayPrompt />
+            <div style={{ marginTop: '12px' }}>
               <ActionHint text="晃动鼠标，感受空间视差" style={{ textTransform: 'none', fontSize: '13px', letterSpacing: '2px' }} />
               <div style={{ marginTop: '6px' }}>
                 <ActionHint text="点击继续" style={{ textTransform: 'none', fontSize: '13px', letterSpacing: '2px' }} />
@@ -668,38 +697,55 @@ export default function AIRawScene() {
         />
       </motion.div>
 
-      <div className="absolute left-1/2 top-4 z-50 flex -translate-x-1/2 gap-3 rounded-full border border-white/15 bg-black/35 px-3 py-2 backdrop-blur-md">
+      <div className="absolute left-1/2 top-4 z-50 flex -translate-x-1/2 gap-2 rounded-full border border-white/15 bg-black/35 px-2 py-1.5 backdrop-blur-md">
         <button
           type="button"
           onClick={resetToIntro}
-          className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/90 transition hover:bg-white/10"
+          className="rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.28em] text-white/60 transition hover:bg-white/10 hover:text-white/90"
         >
           引入
         </button>
         <button
           type="button"
           onClick={resetToChapter1}
-          className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/90 transition hover:bg-white/10"
+          className="rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.28em] transition hover:bg-white/10"
+          style={{
+            color: currentChapter === 'chapter1' ? '#fff' : 'rgba(255,255,255,0.55)',
+            background: currentChapter === 'chapter1' ? 'rgba(255,255,255,0.1)' : 'transparent',
+          }}
         >
           Chapter 1
         </button>
         <button
           type="button"
           onClick={resetToChapter2}
-          className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/90 transition hover:bg-white/10"
+          className="rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.28em] transition hover:bg-white/10"
+          style={{
+            color: currentChapter === 'chapter2' ? '#fff' : 'rgba(255,255,255,0.55)',
+            background: currentChapter === 'chapter2' ? 'rgba(255,255,255,0.1)' : 'transparent',
+          }}
         >
           Chapter 2
         </button>
         <button
           type="button"
           onClick={resetToChapter3}
-          className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/90 transition hover:bg-white/10"
+          className="rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.28em] transition hover:bg-white/10"
+          style={{
+            color: currentChapter === 'chapter3' ? '#fff' : 'rgba(255,255,255,0.55)',
+            background: currentChapter === 'chapter3' ? 'rgba(255,255,255,0.1)' : 'transparent',
+          }}
         >
           Chapter 3
         </button>
       </div>
 
-      {/* Altar 调试入口：纯黑环境直接加载 altar.glb */}
+      {/* 全局探索进度条（导航栏下方） */}
+      <div className="absolute left-1/2 top-[72px] z-50 -translate-x-1/2">
+        <ExplorationProgress unlockedNodes={unlockedNodes} />
+      </div>
+
+      {/* Altar 调试入口 */}
       {debugAltar && (
         <div className="absolute inset-0 z-60 bg-black">
           <Canvas camera={{ position: [0, 0, 3], fov: 50 }}>
@@ -806,6 +852,7 @@ export default function AIRawScene() {
                     onClick={enterGlbScene}
                     aria-label="Enter memory deep point cloud"
                     className="absolute inset-0 z-10 flex cursor-pointer items-center justify-center px-6 text-center"
+                    style={{ pointerEvents: 'auto' }}
                   >
                     <div>
                       <p className="text-[11px] uppercase tracking-[0.38em] text-white md:text-xs">Segment 02</p>
@@ -823,6 +870,11 @@ export default function AIRawScene() {
                       </p>
                     </div>
                   </button>
+
+                  {/* Chapter 2 操作指引 */}
+                  <div className="pointer-events-none absolute inset-0 z-5 flex items-end justify-center pb-16">
+                    <OperationGuide />
+                  </div>
                 </motion.div>
               )}
 
@@ -846,6 +898,11 @@ export default function AIRawScene() {
                     <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
                       神明的规则
                     </h2>
+
+                    {/* Chapter 3 操作指引 */}
+                    <div className="pointer-events-none mt-8">
+                      <OperationGuide />
+                    </div>
                   </div>
                 </motion.div>
               )}

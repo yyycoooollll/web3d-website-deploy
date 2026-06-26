@@ -10,7 +10,10 @@ export default function Page() {
   const { setOnMapDissolveComplete, sceneState } = useSceneStore()
 
   useEffect(() => {
-    setOnMapDissolveComplete(() => setAnimationStage('ai_effect'))
+    setOnMapDissolveComplete(() => {
+      useSceneStore.getState().unlockNode('map_dissolved');
+      setAnimationStage('ai_effect');
+    })
     return () => {
       setOnMapDissolveComplete(null)
     }

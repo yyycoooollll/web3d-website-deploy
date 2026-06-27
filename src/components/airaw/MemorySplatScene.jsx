@@ -482,6 +482,7 @@ export default function MemorySplatScene() {
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <LoadingScreen />
       <Canvas
         style={{
           width: '100%',
@@ -502,7 +503,6 @@ export default function MemorySplatScene() {
           state.scene.background = new THREE.Color(0, 0, 0);
         }}
       >
-        <LoadingScreen />
         <SplatContent sceneStage={sceneStage} />
       </Canvas>
 

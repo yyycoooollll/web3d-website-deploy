@@ -351,7 +351,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
     // 避免动画结束后 useEffect 中 requestPointerLock 因脱离用户手势而静默失败
     const canvas = document.querySelector('canvas');
     if (canvas) {
-      canvas.requestPointerLock();
+      try { canvas.requestPointerLock(); } catch (_) { /* 非用户手势静默忽略 */ }
     }
 
     gsap.to(camera.position, {
@@ -612,12 +612,14 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
 
     const reLock = () => {
       if (cameraModeRef.current === 'exploring' && !document.pointerLockElement && !pointerLockSuppressedRef.current) {
-        canvas.requestPointerLock();
+        try { canvas.requestPointerLock(); } catch (_) { /* 非用户手势静默忽略 */ }
       }
     };
 
     document.addEventListener('pointerlockchange', reLock);
-    if (!document.pointerLockElement && !pointerLockSuppressedRef.current) canvas.requestPointerLock();
+    if (!document.pointerLockElement && !pointerLockSuppressedRef.current) {
+      try { canvas.requestPointerLock(); } catch (_) { /* 非用户手势静默忽略 */ }
+    }
 
     return () => document.removeEventListener('pointerlockchange', reLock);
   }, [cameraMode]);
@@ -933,7 +935,7 @@ export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNe
   const handleCloseStory = () => {
     // 利用关闭故事的这次点击，立刻向浏览器申请重新锁定鼠标
     if (document.body.requestPointerLock) {
-      document.body.requestPointerLock();
+      try { document.body.requestPointerLock(); } catch (_) { /* 非用户手势静默忽略 */ }
     }
 
     setActiveStory(null);

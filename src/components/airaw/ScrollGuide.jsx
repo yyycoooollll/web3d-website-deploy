@@ -83,7 +83,7 @@ export default function ScrollGuide() {
 
             <span style={{
                 fontFamily: 'monospace',
-                fontSize: '10px',
+                fontSize: 'clamp(8px,1vw,11px)',
                 letterSpacing: '0.2em',
                 color: 'rgba(255,255,255,0.35)',
                 textTransform: 'uppercase',

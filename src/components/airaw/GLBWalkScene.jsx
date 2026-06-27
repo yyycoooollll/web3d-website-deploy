@@ -151,7 +151,7 @@ export default function GLBWalkScene() {
 
       <div className="pointer-events-none absolute inset-x-0 bottom-8 z-10 flex justify-center px-6">
         <div className="rounded border border-white/15 bg-black/40 px-4 py-3 text-center text-white/80 backdrop-blur-sm">
-          <p className="m-0 text-[13px] tracking-[0.16em]">
+          <p className="m-0 text-[clamp(11px,1.4vw,15px)] tracking-[0.16em]">
             {isLocked ? 'W/S 前后移动 / 鼠标观看 / ESC 退出控制' : '点击进入第一人称场景'}
           </p>
         </div>

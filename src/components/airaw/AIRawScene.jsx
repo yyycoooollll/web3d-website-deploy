@@ -670,21 +670,21 @@ export default function AIRawScene() {
           className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-6 text-center"
         >
           <div>
-            <p className="text-[11px] uppercase tracking-[0.38em] text-white md:text-xs">Segment 01</p>
-            <h1 className="mt-4 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+            <p className="text-[clamp(9px,1.2vw,13px)] uppercase tracking-[0.38em] text-white">Segment 01</p>
+            <h1 className="mt-4 font-serif text-[clamp(1.5rem,4vw,3rem)] italic tracking-[0.03em] text-white">
               Chapter 1
             </h1>
-            <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
+            <p className="mt-3 text-[clamp(10px,1.3vw,14px)] lowercase tracking-[0.28em] text-white">
               story preface
             </p>
-            <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+            <h2 className="mt-2 font-serif text-[clamp(1.5rem,4vw,3rem)] italic tracking-[0.03em] text-white">
               故事的前言
             </h2>
             <MouseSwayPrompt />
             <div style={{ marginTop: '12px' }}>
-              <ActionHint text="晃动鼠标，感受空间视差" style={{ textTransform: 'none', fontSize: '13px', letterSpacing: '2px' }} />
+              <ActionHint text="晃动鼠标，感受空间视差" style={{ textTransform: 'none', fontSize: 'clamp(10px,1.5vw,16px)', letterSpacing: '2px' }} />
               <div style={{ marginTop: '6px' }}>
-                <ActionHint text="点击继续" style={{ textTransform: 'none', fontSize: '13px', letterSpacing: '2px' }} />
+                <ActionHint text="点击继续" style={{ textTransform: 'none', fontSize: 'clamp(10px,1.5vw,16px)', letterSpacing: '2px' }} />
               </div>
             </div>
           </div>
@@ -701,14 +701,14 @@ export default function AIRawScene() {
         <button
           type="button"
           onClick={resetToIntro}
-          className="rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.28em] text-white/60 transition hover:bg-white/10 hover:text-white/90"
+          className="rounded-full px-3 py-1 text-[clamp(8px,1vw,11px)] uppercase tracking-[0.28em] text-white/60 transition hover:bg-white/10 hover:text-white/90"
         >
           引入
         </button>
         <button
           type="button"
           onClick={resetToChapter1}
-          className="rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.28em] transition hover:bg-white/10"
+          className="rounded-full px-3 py-1 text-[clamp(8px,1vw,11px)] uppercase tracking-[0.28em] transition hover:bg-white/10"
           style={{
             color: currentChapter === 'chapter1' ? '#fff' : 'rgba(255,255,255,0.55)',
             background: currentChapter === 'chapter1' ? 'rgba(255,255,255,0.1)' : 'transparent',
@@ -719,7 +719,7 @@ export default function AIRawScene() {
         <button
           type="button"
           onClick={resetToChapter2}
-          className="rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.28em] transition hover:bg-white/10"
+          className="rounded-full px-3 py-1 text-[clamp(8px,1vw,11px)] uppercase tracking-[0.28em] transition hover:bg-white/10"
           style={{
             color: currentChapter === 'chapter2' ? '#fff' : 'rgba(255,255,255,0.55)',
             background: currentChapter === 'chapter2' ? 'rgba(255,255,255,0.1)' : 'transparent',
@@ -730,7 +730,7 @@ export default function AIRawScene() {
         <button
           type="button"
           onClick={resetToChapter3}
-          className="rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.28em] transition hover:bg-white/10"
+          className="rounded-full px-3 py-1 text-[clamp(8px,1vw,11px)] uppercase tracking-[0.28em] transition hover:bg-white/10"
           style={{
             color: currentChapter === 'chapter3' ? '#fff' : 'rgba(255,255,255,0.55)',
             background: currentChapter === 'chapter3' ? 'rgba(255,255,255,0.1)' : 'transparent',
@@ -753,7 +753,7 @@ export default function AIRawScene() {
           </Canvas>
           <button
             onClick={() => setDebugAltar(false)}
-            className="absolute top-4 right-4 z-70 rounded-full bg-white/10 px-4 py-2 text-xs text-white/70 hover:bg-white/20"
+            className="absolute top-4 right-4 z-70 rounded-full bg-white/10 px-4 py-2 text-[clamp(9px,1.1vw,12px)] text-white/70 hover:bg-white/20"
           >
             关闭调试
           </button>
@@ -840,9 +840,9 @@ export default function AIRawScene() {
                   {videoError && (
                     <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 px-6 text-center text-white">
                       <div>
-                        <p className="text-sm uppercase tracking-[0.2em] opacity-80">Video Load Error</p>
-                        <p className="mt-3 text-base md:text-lg">{videoError}</p>
-                        <p className="mt-2 text-xs md:text-sm opacity-80">Current source: {videoSrc}</p>
+                        <p className="text-[clamp(11px,1.3vw,14px)] uppercase tracking-[0.2em] opacity-80">Video Load Error</p>
+                        <p className="mt-3 text-[clamp(12px,1.5vw,18px)]">{videoError}</p>
+                        <p className="mt-2 text-[clamp(9px,1.1vw,12px)] opacity-80">Current source: {videoSrc}</p>
                       </div>
                     </div>
                   )}
@@ -855,17 +855,17 @@ export default function AIRawScene() {
                     style={{ pointerEvents: 'auto' }}
                   >
                     <div>
-                      <p className="text-[11px] uppercase tracking-[0.38em] text-white md:text-xs">Segment 02</p>
-                      <h1 className="mt-4 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+                      <p className="text-[clamp(9px,1.2vw,13px)] uppercase tracking-[0.38em] text-white md:text-[clamp(9px,1.2vw,13px)]">Segment 02</p>
+                      <h1 className="mt-4 font-serif text-[clamp(1.5rem,4vw,3rem)] italic tracking-[0.03em] text-white md:text-[clamp(1.5rem,4vw,3rem)]">
                         Chapter 2
                       </h1>
-                      <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
+                      <p className="mt-3 text-[clamp(10px,1.3vw,14px)] lowercase tracking-[0.28em] text-white md:text-[clamp(10px,1.3vw,14px)]">
                         wounded healer
                       </p>
-                      <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+                      <h2 className="mt-2 font-serif text-[clamp(1.5rem,4vw,3rem)] italic tracking-[0.03em] text-white md:text-[clamp(1.5rem,4vw,3rem)]">
                         受伤的医者
                       </h2>
-                      <p className="mt-8 text-[10px] uppercase tracking-[0.4em] text-white/70 md:text-[11px]">
+                      <p className="mt-8 text-[clamp(8px,1vw,11px)] uppercase tracking-[0.4em] text-white/70 md:text-[clamp(9px,1.2vw,13px)]">
                         进入记忆深处
                       </p>
                     </div>
@@ -888,14 +888,14 @@ export default function AIRawScene() {
                   onClick={enterGlbScene}
                 >
                   <div>
-                    <p className="text-[11px] uppercase tracking-[0.38em] text-white md:text-xs">Segment 03</p>
-                    <h1 className="mt-4 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+                    <p className="text-[clamp(9px,1.2vw,13px)] uppercase tracking-[0.38em] text-white md:text-[clamp(9px,1.2vw,13px)]">Segment 03</p>
+                    <h1 className="mt-4 font-serif text-[clamp(1.5rem,4vw,3rem)] italic tracking-[0.03em] text-white md:text-[clamp(1.5rem,4vw,3rem)]">
                       Chapter 3
                     </h1>
-                    <p className="mt-3 text-[12px] lowercase tracking-[0.28em] text-white md:text-[13px]">
+                    <p className="mt-3 text-[clamp(10px,1.3vw,14px)] lowercase tracking-[0.28em] text-white md:text-[clamp(10px,1.3vw,14px)]">
                       rules of the deities
                     </p>
-                    <h2 className="mt-2 font-serif text-[34px] italic tracking-[0.03em] text-white md:text-[44px]">
+                    <h2 className="mt-2 font-serif text-[clamp(1.5rem,4vw,3rem)] italic tracking-[0.03em] text-white md:text-[clamp(1.5rem,4vw,3rem)]">
                       神明的规则
                     </h2>
 

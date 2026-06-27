@@ -83,7 +83,7 @@ export default function ShrineMarker({ position, burst = false, onBurstComplete 
                 {/* Label */}
                 <span style={{
                     fontFamily: "'Noto Serif SC', serif",
-                    fontSize: 10,
+                    fontSize: 'clamp(8px,1vw,11px)',
                     letterSpacing: '0.22em',
                     color: '#1C1C1E',
                     opacity: 0.45,

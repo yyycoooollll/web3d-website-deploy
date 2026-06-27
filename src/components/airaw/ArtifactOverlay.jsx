@@ -9,8 +9,8 @@ export default function ArtifactOverlay({ artifact, onClose }) {
         position: 'absolute',
         top: 0,
         right: 0,
-        width: '30%',
-        minWidth: 320,
+        width: 'clamp(280px, 35vw, 420px)',
+        minWidth: 280,
         maxWidth: 420,
         height: '100%',
         zIndex: 100,
@@ -38,7 +38,7 @@ export default function ArtifactOverlay({ artifact, onClose }) {
           borderRadius: 6,
           padding: '4px 12px',
           cursor: 'pointer',
-          fontSize: 13,
+          fontSize: 'clamp(10px,1.3vw,14px)',
         }}
       >
         关闭
@@ -59,7 +59,7 @@ export default function ArtifactOverlay({ artifact, onClose }) {
 
       <h2
         style={{
-          fontSize: 22,
+          fontSize: 'clamp(16px,2.2vw,24px)',
           fontWeight: 400,
           margin: '0 0 16px 0',
           letterSpacing: 2,
@@ -70,7 +70,7 @@ export default function ArtifactOverlay({ artifact, onClose }) {
 
       <p
         style={{
-          fontSize: 15,
+          fontSize: 'clamp(13px,1.6vw,17px)',
           lineHeight: 1.8,
           margin: 0,
           color: 'rgba(255,255,255,0.8)',

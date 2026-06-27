@@ -59,9 +59,9 @@ export default function LoadingScreen({ onComplete }) {
       />
 
       {/* 叙事文字 */}
-      <div className="relative z-10 flex flex-col items-center gap-8">
+      <div className="relative z-10 flex flex-col items-center gap-8 w-[90%] max-w-[400px]">
         <p
-          className="font-serif text-[15px] tracking-[0.3em] text-white/50"
+          className="font-serif text-[clamp(0.75rem,2.5vw,1.2rem)] tracking-[0.3em] text-white/50 text-center break-words"
           style={{
             fontFamily: "'CC0-OradanoMingChaoTi-2', 'ZiYueYingYinSong-2', 'Songti SC', 'Noto Serif SC', serif",
             textShadow: '0 0 24px rgba(255,255,255,0.08)',
@@ -71,7 +71,7 @@ export default function LoadingScreen({ onComplete }) {
         </p>
 
         {/* 进度条 —— 极细线条 */}
-        <div className="w-48 h-[1px] bg-white/5">
+        <div className="w-[clamp(120px,40vw,200px)] h-[1px] bg-white/5">
           <div
             className="h-full bg-white/30 transition-all duration-500 ease-out"
             style={{
@@ -83,7 +83,7 @@ export default function LoadingScreen({ onComplete }) {
 
         {/* 进度数字 */}
         <span
-          className="text-[10px] tracking-[0.25em] text-white/15"
+          className="text-[clamp(8px,1.4vw,11px)] tracking-[0.25em] text-white/15"
           style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
         >
           {displayProgress}%

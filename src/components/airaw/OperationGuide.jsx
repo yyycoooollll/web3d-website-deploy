@@ -11,8 +11,8 @@ function ArrowKey({ direction, active }) {
     return (
         <div
             style={{
-                width: 48,
-                height: 48,
+                width: 'clamp(36px,6vw,48px)',
+                height: 'clamp(36px,6vw,48px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -25,7 +25,7 @@ function ArrowKey({ direction, active }) {
                     : 'inset 0 -3px 0 rgba(0,0,0,0.3)',
                 transform: active ? 'translateY(2px)' : 'translateY(0)',
                 color: active ? '#ffffff' : 'rgba(255,255,255,0.5)',
-                fontSize: 20,
+                fontSize: 'clamp(16px,2.5vw,22px)',
                 fontWeight: 700,
                 transition: 'all 0.15s ease',
                 userSelect: 'none',

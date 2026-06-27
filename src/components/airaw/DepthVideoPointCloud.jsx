@@ -665,8 +665,8 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, 
       {loadError && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/70 px-6 text-center text-white">
           <div>
-            <p className="text-xs uppercase tracking-[0.35em] text-white/60">Depth Scene Error</p>
-            <p className="mt-4 text-sm md:text-base">{loadError}</p>
+            <p className="text-[clamp(9px,1.1vw,12px)] uppercase tracking-[0.35em] text-white/60">Depth Scene Error</p>
+            <p className="mt-4 text-[clamp(11px,1.3vw,16px)]">{loadError}</p>
           </div>
         </div>
       )}

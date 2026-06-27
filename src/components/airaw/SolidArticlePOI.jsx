@@ -71,7 +71,7 @@ export default function SolidArticlePOI({ position, name = "文献记录", onCli
                 <div style={{ display: 'flex', alignItems: 'center', marginLeft: '15px' }}>
                     <div style={{ width: '20px', height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.9)' }} />
                     <div style={{
-                        padding: '4px 10px', color: '#000', fontSize: '12px', letterSpacing: '2px',
+                        padding: '4px 10px', color: '#000', fontSize: 'clamp(10px,1.3vw,14px)', letterSpacing: '2px',
                         backgroundColor: 'rgba(255, 255, 255, 0.95)',
                         whiteSpace: 'nowrap', fontWeight: 'bold'
                     }}>

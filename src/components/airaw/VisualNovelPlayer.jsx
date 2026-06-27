@@ -323,7 +323,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
               textAlign: currentSlide.isLong ? 'left' : 'center',
               color: 'white',
               fontFamily: '"ZiYue", serif',
-              fontSize: currentSlide.isLong ? '15px' : '22px',
+              fontSize: currentSlide.isLong ? 'clamp(13px,1.6vw,17px)' : 'clamp(16px,2.2vw,26px)',
               letterSpacing: currentSlide.isLong ? '0.5px' : '3px',
               lineHeight: currentSlide.isLong ? '2.4' : '1.8',
               textShadow: '0 2px 5px black',

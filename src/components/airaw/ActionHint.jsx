@@ -5,7 +5,7 @@ export default function ActionHint({ text, style }) {
     <div
       style={{
         color: 'rgba(255, 255, 255, 0.6)',
-        fontSize: '14px',
+        fontSize: 'clamp(10px, 1.5vw, 16px)',
         letterSpacing: '3px',
         pointerEvents: 'none',
         textTransform: 'uppercase',

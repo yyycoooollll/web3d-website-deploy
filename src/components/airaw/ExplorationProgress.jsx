@@ -22,12 +22,12 @@ export default function ExplorationProgress({ unlockedNodes }) {
             flexDirection: 'column',
             alignItems: 'center',
             gap: '6px',
-            width: '180px',
+            width: 'clamp(140px, 30vw, 200px)',
             pointerEvents: 'none',
         }}>
             <div style={{
                 color: isComplete ? '#4ade80' : 'rgba(255, 255, 255, 0.65)',
-                fontSize: '10px',
+                fontSize: 'clamp(8px,1vw,11px)',
                 letterSpacing: '3px',
                 fontFamily: 'monospace',
                 transition: 'color 0.5s ease',

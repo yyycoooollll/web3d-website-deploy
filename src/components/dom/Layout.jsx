@@ -610,14 +610,6 @@ const Layout = ({ children }) => {
         )}
       </AnimatePresence>
 
-      {/* Font-face for Signatura */}
-      <style>{`
-        @font-face {
-          font-family: 'Signatura';
-          src: url('/fonts/Signatura-Monoline-3.ttf') format('truetype');
-        }
-      `}</style>
-
       {/* White Fade Overlay */}
       <motion.div
         style={{

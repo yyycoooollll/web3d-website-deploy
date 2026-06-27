@@ -44,7 +44,7 @@ export default function LoadingScreen({ onComplete }) {
 
   return (
     <div
-      className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-black"
+      className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-black pointer-events-none"
       style={{
         opacity: fadeOut ? 0 : 1,
         transition: 'opacity 0.9s cubic-bezier(0.4, 0, 0.2, 1)',

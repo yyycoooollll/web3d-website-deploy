@@ -274,8 +274,8 @@ const Layout = ({ children }) => {
         position: 'relative',
         width: '100%',
         height: '100%',
-        overflow: 'auto',
-        touchAction: 'auto',
+        overflow: 'hidden',
+        touchAction: 'none',
       }}
     >      {/* Altar 视图（调试入口 + 场景切换共用） */}
       {(debugAltar || altarSceneActive) && (

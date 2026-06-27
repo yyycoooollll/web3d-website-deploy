@@ -175,6 +175,7 @@ export default function HeadParticleBackground({
                 ref={pointsRef}
                 geometry={geometry}
                 material={material}
+                frustumCulled={false}
             />
         </group>
     );

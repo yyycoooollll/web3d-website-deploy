@@ -416,6 +416,7 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, 
     window.setDepthCloudFog = setMaterialParams;  // 向后兼容旧名称
 
     const points = new THREE.Points(geometry, material);
+    points.frustumCulled = false;
     scene.add(points);
 
     const canvas = document.createElement('canvas');

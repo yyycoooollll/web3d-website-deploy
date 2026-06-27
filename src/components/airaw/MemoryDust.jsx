@@ -51,7 +51,7 @@ export default function MemoryDust({ progressRef }) {
     });
 
     return (
-        <points ref={pointsRef}>
+        <points ref={pointsRef} frustumCulled={false}>
             <bufferGeometry>
                 <bufferAttribute attach="attributes-position" count={particles.count} array={particles.positions} itemSize={3} />
                 <bufferAttribute attach="attributes-color" count={particles.count} array={particles.colors} itemSize={3} />

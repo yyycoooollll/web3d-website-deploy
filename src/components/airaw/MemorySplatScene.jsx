@@ -6,6 +6,7 @@ import { Splat, OrbitControls, PerspectiveCamera, useFBO, useTexture, Html } fro
 import * as THREE from 'three';
 import { useEffect, useRef, useMemo, useState } from 'react';
 import MemoryDust from './MemoryDust';
+import LoadingScreen from './LoadingScreen';
 // 已移除 leva
 
 function DoorStage() {
@@ -501,6 +502,7 @@ export default function MemorySplatScene() {
           state.scene.background = new THREE.Color(0, 0, 0);
         }}
       >
+        <LoadingScreen />
         <SplatContent sceneStage={sceneStage} />
       </Canvas>
 

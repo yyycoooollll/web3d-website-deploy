@@ -17,6 +17,8 @@ import AltarModel from '@/components/airaw/AltarModel'
 import InteractivePOI from '@/components/airaw/InteractivePOI'
 import ArtifactOverlay from '@/components/airaw/ArtifactOverlay'
 import FadeTransition from '@/components/airaw/FadeTransition'
+import PreloadAssets from '@/components/airaw/PreloadAssets'
+import LoadingScreen from '@/components/airaw/LoadingScreen'
 import { altarArtifacts } from '@/data/AltarData'
 
 const Scene = dynamic(() => import('@/components/canvas/Scene'), { ssr: false })
@@ -379,6 +381,8 @@ const Layout = ({ children }) => {
             {/* Layer 1: 3D Head Particle Background */}
             <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1 }}>
               <Canvas>
+                <PreloadAssets />
+                <LoadingScreen />
                 <CameraController isStarted={isStarted} />
                 <ambientLight intensity={2.5} />
                 <HeadParticleBackground isStarted={isStarted} />

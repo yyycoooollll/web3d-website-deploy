@@ -1,3 +1,8 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:69a0cde0a78f5794b9fa97bdd782c5fc43ffa2e7c6b1e144c51cdc73a47b1851
-size 156
+ply
+format binary_little_endian 1.0
+comment Created in Blender version 5.0.1
+element vertex 0
+property float x
+property float y
+property float z
+end_header

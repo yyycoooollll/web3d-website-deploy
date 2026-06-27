@@ -463,24 +463,24 @@ const Layout = ({ children }) => {
                 gap: '1px',
               }}
             >
-              <p style={{ margin: 0, fontFamily: 'Alata, sans-serif', fontSize: '20px', color: '#FFFFFF', letterSpacing: '1px' }}>
+              <div style={{ margin: 0, fontFamily: 'Alata, sans-serif', fontSize: '20px', color: '#FFFFFF', letterSpacing: '1px' }}>
                 <DustText isStarted={isStarted}>Use headphones for the best experience</DustText>
-              </p>
-              <p style={{ margin: 0, fontFamily: 'Noto Serif SC, serif', fontSize: '20px', color: '#FFFFFF', letterSpacing: '1px' }}>
+              </div>
+              <div style={{ margin: 0, fontFamily: 'Noto Serif SC, serif', fontSize: '20px', color: '#FFFFFF', letterSpacing: '1px' }}>
                 <DustText isStarted={isStarted}>佩戴耳机以获得更好的体验</DustText>
-              </p>
-              <p style={{ margin: 0, fontFamily: 'Alef, sans-serif', fontSize: '15px', color: '#C0C1BD', marginTop: '4px' }}>
+              </div>
+              <div style={{ margin: 0, fontFamily: 'Alef, sans-serif', fontSize: '15px', color: '#C0C1BD', marginTop: '4px' }}>
                 <DustText isStarted={isStarted}>This precious family memory that I want to write it down.</DustText>
-              </p>
-              <p style={{ margin: 0, fontFamily: 'Noto Serif SC, serif', fontSize: '15px', color: '#C0C1BD' }}>
+              </div>
+              <div style={{ margin: 0, fontFamily: 'Noto Serif SC, serif', fontSize: '15px', color: '#C0C1BD' }}>
                 <DustText isStarted={isStarted}>这是一段珍贵的家族记忆，我想要把它记录下来</DustText>
-              </p>
-              <p style={{ margin: 0, fontFamily: 'Signatura, cursive', fontSize: '28px', fontWeight: 600, color: '#8E4C43', marginTop: '12px' }}>
+              </div>
+              <div style={{ margin: 0, fontFamily: 'Signatura, cursive', fontSize: '28px', fontWeight: 600, color: '#8E4C43', marginTop: '12px' }}>
                 <DustText isStarted={isStarted}>2026 Graduation artwork by Yunyou Ye</DustText>
-              </p>
-              <p style={{ margin: 0, fontFamily: 'Alef, sans-serif', fontSize: '15px', color: '#FFFFFF' }}>
+              </div>
+              <div style={{ margin: 0, fontFamily: 'Alef, sans-serif', fontSize: '15px', color: '#FFFFFF' }}>
                 <DustText isStarted={isStarted}>Intereactive web</DustText>
-              </p>
+              </div>
             </motion.div>
 
             {/* Stage 1 交互提示 */}
@@ -506,7 +506,7 @@ const Layout = ({ children }) => {
                   textAlign: 'left',
                 }}
               >
-                <p style={{
+                <div style={{
                   margin: 0,
                   fontFamily: 'Noto Serif SC, serif',
                   fontSize: '32px',
@@ -515,8 +515,8 @@ const Layout = ({ children }) => {
                   textIndent: '2em',
                 }}>
                   <DustText isStarted={isDissolving}>在一楼的杂物间里，供奉着一座神坛，神坛因奶奶而起，据奶奶说，玉皇大帝、太上老君等众神住在那里。</DustText>
-                </p>
-                <p style={{
+                </div>
+                <div style={{
                   margin: 0,
                   marginTop: '8px',
                   fontFamily: 'Noto Serif SC, serif',
@@ -526,7 +526,7 @@ const Layout = ({ children }) => {
                   textIndent: '2em',
                 }}>
                   <DustText isStarted={isDissolving}>从我幼时记忆里，这个家族里的生活就和这个神坛有着切不断的联系。</DustText>
-                </p>
+                </div>
 
                 {!isDissolving && (
                   <ActionHint
@@ -552,7 +552,7 @@ const Layout = ({ children }) => {
                   textAlign: 'left',
                 }}
               >
-                <p style={{
+                <div style={{
                   margin: 0,
                   fontFamily: 'Noto Serif SC, serif',
                   fontSize: '32px',
@@ -561,7 +561,7 @@ const Layout = ({ children }) => {
                   textIndent: '2em',
                 }}>
                   <DustText isStarted={isDissolving}>一位四十多岁的女人，深受疾病不愈的困扰，找到奶奶这来问仙。奶奶算出是一位吃药身亡的鬼魂跟着她，于是便烧纸钱将其送走。许久后女人前来道谢，已经面色红润、胖了不少。</DustText>
-                </p>
+                </div>
 
                 {!isDissolving && (
                   <ActionHint
@@ -587,7 +587,7 @@ const Layout = ({ children }) => {
                   textAlign: 'left',
                 }}
               >
-                <p style={{
+                <div style={{
                   margin: 0,
                   fontFamily: 'Noto Serif SC, serif',
                   fontSize: '32px',
@@ -596,7 +596,7 @@ const Layout = ({ children }) => {
                   textIndent: '2em',
                 }}>
                   <DustText isStarted={isDissolving}>一位被鬼魂缠身的大叔，因面容枯槁、走路打颤来寻奶奶。奶奶算出是他已故多年的叔叔想找他作伴，便为他做了收魂仪式，备好了桃条、竹叶、茅草、米、鸡蛋，让他带一件贴身衣服来；仪式后供奉三天，再让他把米和鸡蛋蒸了吃，用那些植物沾水洗澡。许久后大叔前来道谢，已经恢复正常，过年还特意来探望奶奶。</DustText>
-                </p>
+                </div>
 
                 {!isDissolving && (
                   <ActionHint

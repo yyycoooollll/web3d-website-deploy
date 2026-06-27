@@ -36,10 +36,10 @@ export default function LoadingScreen({ onComplete }) {
   const displayProgress = Math.round(progress)
   // 根据进度选择不同的叙事文案
   const getNarrative = (p) => {
-    if (p < 30) return '正在唤醒记忆...'
-    if (p < 60) return '时空之门缓缓开启...'
-    if (p < 90) return '尘埃落定，旧影浮现...'
-    return '一切就绪，即将揭晓'
+    if (p < 25) return 'North'
+    if (p < 50) return 'South'
+    if (p < 75) return 'East'
+    return 'West'
   }
 
   return (

@@ -948,6 +948,7 @@ export default function MemoryPointsScene({ modelPath = 'https://my-web-assets-1
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <Canvas
         style={{ width: '100%', height: '100%' }}
+        camera={{ near: 0.01 }}
         gl={{ powerPreference: 'high-performance', antialias: true, alpha: false }}
         onCreated={(state) => {
           state.gl.autoClear = true;

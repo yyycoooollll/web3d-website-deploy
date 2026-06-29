@@ -748,7 +748,7 @@ export default function AIRawScene() {
       {/* Altar 调试入口 */}
       {debugAltar && (
         <div className="absolute inset-0 z-60 bg-black">
-          <Canvas camera={{ position: [0, 0, 3], fov: 50 }}>
+          <Canvas camera={{ position: [0, 0, 3], fov: 50, near: 0.01 }}>
             <AltarDebugView />
           </Canvas>
           <button

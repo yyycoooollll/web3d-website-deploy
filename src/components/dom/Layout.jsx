@@ -280,7 +280,7 @@ const Layout = ({ children }) => {
     >      {/* Altar 视图（调试入口 + 场景切换共用） */}
       {(debugAltar || altarSceneActive) && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 99999, backgroundColor: '#000' }}>
-          <Canvas camera={{ position: [0, 0, 3], fov: 50, zoom: 1.8 }}>
+          <Canvas camera={{ position: [0, 0, 3], fov: 50, near: 0.01, zoom: 1.8 }}>
             <AltarDebugView
               onArtifactArrive={setActiveArtifact}
               onExit={() => switchScene('scene2')}

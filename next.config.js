@@ -21,7 +21,9 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  images: {},
+  images: {
+    domains: ['my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com'],
+  },
   webpack(config, { isServer }) {
     if (!isServer) {
       // We're in the browser build, so we can safely exclude the sharp module

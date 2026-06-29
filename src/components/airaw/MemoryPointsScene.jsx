@@ -65,7 +65,7 @@ function buildPointCloudData(rootScene) {
   };
 }
 
-function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStory, storyCloseRef, onArticleClick, articleOpen }) {
+function PointCloudStage({ modelPath = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/door.glb', onNext, onTriggerStory, storyCloseRef, onArticleClick, articleOpen }) {
   const { camera, scene } = useThree();
   const [cameraMode, setCameraMode] = useState('scrolling');
   const [showAltar, setShowAltar] = useState(false);
@@ -772,7 +772,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
 
           {/* 3D 空间虫鸣音频 */}
           <PositionalAudio
-            url="/audio/night-insects.mp3"
+            url="https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/night-insects.mp3"
             distance={3}
             loop
             autoplay
@@ -900,7 +900,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
   );
 }
 
-export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNext }) {
+export default function MemoryPointsScene({ modelPath = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/door.glb', onNext }) {
   const [pointerLocked, setPointerLocked] = useState(false);
   const [activeStory, setActiveStory] = useState(null);
   const [isArticleOpen, setIsArticleOpen] = useState(false);
@@ -1011,5 +1011,5 @@ export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNe
   );
 }
 
-useGLTF.preload('/models/door.glb');
-useGLTF.preload('/models/scene2.glb');
+useGLTF.preload('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/door.glb');
+useGLTF.preload('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/scene2.glb');

@@ -23,7 +23,7 @@ export default function PureSplatCanvas() {
                 <pointLight position={[10, 10, 10]} intensity={0.8} />
 
                 <Splat
-                    src="/models/hometown.splat"
+                    src="https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/hometown.splat"
                     position={[0, 0, 0]}
                     scale={1}
                     onLoad={() => console.log('✓ Splat loaded')}

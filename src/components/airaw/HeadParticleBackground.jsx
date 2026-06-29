@@ -51,7 +51,7 @@ export default function HeadParticleBackground({
     modelScale = 0.2,
     isStarted = false,
 }) {
-    const { scene } = useGLTF('/models/head.glb');
+    const { scene } = useGLTF('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/head.glb');
     const groupRef = useRef();
     const hasAnimated = useRef(false);
 
@@ -181,5 +181,5 @@ export default function HeadParticleBackground({
     );
 }
 
-useGLTF.preload('/models/head.glb');
+useGLTF.preload('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/head.glb');
 

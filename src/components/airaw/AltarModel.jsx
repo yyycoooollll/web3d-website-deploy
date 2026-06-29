@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useGLTF } from '@react-three/drei';
 
 export default function AltarModel({ position = [0, 0, 0], rotation = [0, 0, 0], scale = 1, enablePick = false }) {
-  const { scene } = useGLTF('/models/altar.glb');
+  const { scene } = useGLTF('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/altar.glb');
   const [markers, setMarkers] = useState([]);
 
   const handlePickCoordinate = (e) => {
@@ -48,4 +48,4 @@ export default function AltarModel({ position = [0, 0, 0], rotation = [0, 0, 0],
   );
 }
 
-useGLTF.preload('/models/altar.glb');
+useGLTF.preload('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/altar.glb');

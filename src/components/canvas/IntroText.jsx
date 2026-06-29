@@ -11,7 +11,7 @@ const IntroText = forwardRef(({ position = [0, 0, 0], ...props }, ref) => {
     const groupRef = useRef()
     const englishTextRef = useRef()
     const chineseTextRef = useRef()
-    const frameTexture = useTexture('/frame.png')
+    const frameTexture = useTexture('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/frame.png')
     const { gl, viewport } = useThree()
     const { setSceneState, setShowClickTip, setWhiteScreenOpacity } = useSceneStore()
 
@@ -32,7 +32,7 @@ const IntroText = forwardRef(({ position = [0, 0, 0], ...props }, ref) => {
         const textureLoader = new THREE.TextureLoader()
 
         textureLoader.load(
-            '/noise2.png',
+            'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/noise2.png',
             (texture) => {
                 // 成功加载 noise2.png
                 applyNoiseShadersToTexts(texture)
@@ -271,7 +271,7 @@ const IntroText = forwardRef(({ position = [0, 0, 0], ...props }, ref) => {
                 {/* 英文副标题 - 先出现 */}
                 <Text
                     ref={englishTextRef}
-                    font="/fonts/ZiYueYingYinSong-2.ttf"
+                    font="https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/fonts/ZiYueYingYinSong-2.ttf"
                     fontSize={0.4}
                     position={[0, 0.5, 0]}
                     anchorX="center"
@@ -285,7 +285,7 @@ const IntroText = forwardRef(({ position = [0, 0, 0], ...props }, ref) => {
                 {/* 中文主标题 - 延迟出现 */}
                 <Text
                     ref={chineseTextRef}
-                    font="/fonts/ZiYueYingYinSong-2.ttf"
+                    font="https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/fonts/ZiYueYingYinSong-2.ttf"
                     fontSize={0.8}
                     position={[0, -0.5, 0]}
                     anchorX="center"

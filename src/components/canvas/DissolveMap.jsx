@@ -57,8 +57,8 @@ const DissolveMap = forwardRef(({ scale = 1, position = [0, 0, 0], onDissolveCom
             setTextures(prev => ({ ...prev, [type]: texture }))
         }
 
-        textureLoader.load('/map.png', (tex) => handleTextureLoad('map', tex))
-        textureLoader.load('/noise.png', (tex) => handleTextureLoad('noise', tex))
+        textureLoader.load('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/map.png', (tex) => handleTextureLoad('map', tex))
+        textureLoader.load('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/noise.png', (tex) => handleTextureLoad('noise', tex))
 
         return () => {
             cancelled = true

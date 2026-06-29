@@ -175,7 +175,7 @@ const Layout = ({ children }) => {
     if (hasStartedRef.current) return
     hasStartedRef.current = true
 
-    const mainAudio = new Audio('/audio/bgm_main.m4a')
+    const mainAudio = new Audio('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/bgm_main.m4a')
     mainAudio.loop = true
     mainAudio.volume = 1.0
     mainAudio.play().catch((e) => console.warn('[Layout] main play blocked:', e))
@@ -184,7 +184,7 @@ const Layout = ({ children }) => {
 
     setAudioUnlocked(true)
 
-    const clickSfx = new Audio('/audio/multimedia_button_click_018.mp3')
+    const clickSfx = new Audio('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/multimedia_button_click_018.mp3')
     clickSfx.volume = 0.6
     clickSfxRef.current = clickSfx
     window.__clickSfx = clickSfx

@@ -121,7 +121,7 @@ function DoorStage() {
       <pointLight position={[10, 10, 10]} intensity={0.8} />
 
       <Splat
-        src="/models/door.splat"
+        src="https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/door.splat"
         position={[0, 0, 0]}
         scale={1}
         onLoad={() => console.log('✓ Door splat model loaded successfully')}
@@ -202,7 +202,7 @@ function HometownStage() {
 
       <group>
         <Splat
-          src="/models/hometown.splat"
+          src="https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/hometown.splat"
           position={[0, 0, 0]}
           scale={1}
           onLoad={() => console.log('✓ Splat model loaded successfully')}
@@ -254,7 +254,7 @@ function WaterDistortionPostProcess({ progressRef }) {
   const postCamera = useMemo(() => new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), []);
 
   // 加载法线贴图用于 UV 扭曲
-  const normalTexture = useTexture('/texture/water_normal.jpg');
+  const normalTexture = useTexture('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/texture/water_normal.jpg');
 
   const materialRef = useRef(null);
   const meshRef = useRef(null);

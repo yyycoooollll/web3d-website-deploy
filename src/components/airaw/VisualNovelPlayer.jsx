@@ -24,6 +24,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
   const currentSlide = story[currentIndex];
   const flipAudioRef = useRef(null);
   const rainAudioRef = useRef(null);
+  const ignoreInitialClickRef = useRef(true);
   const [fadingOut, setFadingOut] = useState(false);
   const timerRef = useRef(null);
 
@@ -60,6 +61,14 @@ export default function VisualNovelPlayer({ story, onClose }) {
       onClose();
     }
   }, [isLast, onClose, clearTimer]);
+
+  // 防止由外层 POI 点击冒泡到新挂载的组件上导致的“立即翻页且无声”问题
+  useEffect(() => {
+    const t = setTimeout(() => {
+      ignoreInitialClickRef.current = false;
+    }, 60);
+    return () => clearTimeout(t);
+  }, []);
 
   // 剧情音效触发
   useEffect(() => {
@@ -116,6 +125,12 @@ export default function VisualNovelPlayer({ story, onClose }) {
 
   const handleNext = (e) => {
     e.stopPropagation();
+
+    // 忽略组件刚挂载时可能收到的冒泡点击
+    if (ignoreInitialClickRef.current) {
+      ignoreInitialClickRef.current = false;
+      return;
+    }
 
     // 同图页禁用点击（自动推进）
     if (sameImage) return;

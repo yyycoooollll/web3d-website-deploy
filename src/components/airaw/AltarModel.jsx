@@ -5,7 +5,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 
 export default function AltarModel({ position = [0, 0, 0], rotation = [0, 0, 0], scale = 1, enablePick = false }) {
-  const { scene } = useGLTF('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/altar.glb');
+  const { scene } = useGLTF('/models/altar.glb');
   const [markers, setMarkers] = useState([]);
 
   // 模型加载后强制所有 Mesh 双面渲染，防止扫描模型法线不一致导致的穿模
@@ -59,4 +59,4 @@ export default function AltarModel({ position = [0, 0, 0], rotation = [0, 0, 0],
   );
 }
 
-useGLTF.preload('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/altar.glb');
+useGLTF.preload('/models/altar.glb');

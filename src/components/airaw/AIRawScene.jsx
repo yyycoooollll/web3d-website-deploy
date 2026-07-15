@@ -54,12 +54,12 @@ const CIRCLE_DEPTH_PARAMS = {
 
 
 export default function AIRawScene() {
-  const PRIMARY_DEPTH_VIDEO_SRC = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/depth/video1_vis.mp4';
-  const JIMENG_DEPTH_VIDEO_SRC = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/depth/jimeng_vis.mp4';
-  const VIDEO_DEPTH_VIDEO_SRC = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/depth/video-depth_vis.mp4';
-  const VIDEO_COLOR_VIDEO_SRC = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/depth/video-color.mp4';
-  const CIRCLE_DEPTH_VIDEO_SRC = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/depth/circle_vis.mp4';
-  const CIRCLE_COLOR_VIDEO_SRC = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/depth/circle_src.mp4';
+  const PRIMARY_DEPTH_VIDEO_SRC = '/depth/video1_vis.mp4';
+  const JIMENG_DEPTH_VIDEO_SRC = '/depth/jimeng_vis.mp4';
+  const VIDEO_DEPTH_VIDEO_SRC = '/depth/video-depth_vis.mp4';
+  const VIDEO_COLOR_VIDEO_SRC = '/depth/video-color.mp4';
+  const CIRCLE_DEPTH_VIDEO_SRC = '/depth/circle_vis.mp4';
+  const CIRCLE_COLOR_VIDEO_SRC = '/depth/circle_src.mp4';
 
   const videoRef = useRef(null);
   const transitionTimerRef = useRef(null);
@@ -607,7 +607,7 @@ export default function AIRawScene() {
     return () => { window.__enterChapter3 = null; };
   }, []);
 
-  const videoSrc = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/demo1.mp4';
+  const videoSrc = '/demo1.mp4';
   const depthVideoSrc = currentDepthVideo;
 
   // 预加载所有深度视频，防止热更新后 video not found
@@ -1231,7 +1231,7 @@ export default function AIRawScene() {
             className="absolute inset-0 z-30 bg-black"
           >
             <MemoryPointsScene
-              modelPath={pointCloudStage === 'door' ? 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/door.glb' : 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/scene2.glb'}
+              modelPath={pointCloudStage === 'door' ? '/models/door.glb' : '/models/scene2.glb'}
               onNext={() => {
                 if (pointCloudStage === 'door') {
                   setPointCloudStage('scene2');

@@ -320,7 +320,7 @@ export default forwardRef(function DepthVideoPointCloud({ src, colorSrc = null, 
     const textureLoader = new THREE.TextureLoader();
     let noiseTexture = null;
 
-    textureLoader.load('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/noise.png', (texture) => {
+    textureLoader.load('/noise.png', (texture) => {
       // 设置纹理的 wrap 和 filter 模式
       texture.wrapS = THREE.RepeatWrapping;
       texture.wrapT = THREE.RepeatWrapping;

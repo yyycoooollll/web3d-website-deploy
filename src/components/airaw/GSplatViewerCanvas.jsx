@@ -15,7 +15,7 @@ function GSplatViewer() {
     (async () => {
       try {
         console.log('Starting to load splat with gsplat Loader...')
-        const url = 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/hometown.splat'
+        const url = '/models/hometown.splat'
 
         const gsplatScene = new GSplatScene()
         gsplatSceneRef.current = gsplatScene

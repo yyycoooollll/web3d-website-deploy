@@ -44,7 +44,7 @@ export default function WaterDistortionFilter() {
         // Step 3: 加载法线贴图
         const loadNormalTexture = () => {
             textureLoaderRef.current.load(
-                'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/texture/water_normal.jpg',
+                '/texture/water_normal.jpg',
                 (loadedTexture) => {
                     loadedTexture.wrapS = THREE.RepeatWrapping;
                     loadedTexture.wrapT = THREE.RepeatWrapping;

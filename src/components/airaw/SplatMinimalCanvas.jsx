@@ -14,7 +14,7 @@ function SplatTest() {
 
       <Suspense fallback={<LoadingUI />}>
         <Splat
-          src="https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/models/hometown.splat"
+          src="/models/hometown.splat"
           position={[0, 0, 0]}
           scale={1}
           onLoad={() => {

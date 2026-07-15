@@ -4,9 +4,9 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 
 const trackConfig = {
-  main: 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/bgm_main.m4a',
-  door: 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/bgm_door2.mp3',
-  scene2: 'https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/bgm_scene2.mp3',
+  main: '/audio/bgm_main.m4a',
+  door: '/audio/bgm_door2.mp3',
+  scene2: '/audio/bgm_scene2.mp3',
 };
 
 export default function AudioManager({ bgmStage, audioUnlocked = false }) {

@@ -141,7 +141,7 @@ export function MapEffect() {
   const vignetteMaterialRef = useRef()
   const mapTextureRef = useRef()
   
-  const mapTexture = useTexture('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/map.png')
+  const mapTexture = useTexture('/map.png')
   mapTextureRef.current = mapTexture
   
   const { camera } = useThree()

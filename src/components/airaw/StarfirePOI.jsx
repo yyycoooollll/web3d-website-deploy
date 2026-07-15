@@ -98,7 +98,7 @@ export default function StarfirePOI({ position, onClick, isRead = false }) {
                     if (document.pointerLockElement) {
                         document.exitPointerLock();
                     }
-                    const enterSfx = new Audio('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/enter1.mp3');
+                    const enterSfx = new Audio('/audio/enter1.mp3');
                     enterSfx.volume = 0.8;
                     enterSfx.play().catch(() => { });
                     onClick();
@@ -109,7 +109,7 @@ export default function StarfirePOI({ position, onClick, isRead = false }) {
                     if (document.pointerLockElement) {
                         document.exitPointerLock();
                     }
-                    const enterSfx = new Audio('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/enter1.mp3');
+                    const enterSfx = new Audio('/audio/enter1.mp3');
                     enterSfx.volume = 0.8;
                     enterSfx.play().catch(() => { });
                     onClick();

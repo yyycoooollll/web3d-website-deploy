@@ -78,20 +78,20 @@ export default function VisualNovelPlayer({ story, onClose }) {
 
     if (img.includes('chapter2-01')) {
       timer = setTimeout(() => {
-        const cough = new Audio('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/female_cough.mp3');
+        const cough = new Audio('/audio/female_cough.mp3');
         cough.play().catch(() => { });
       }, 1000);
     }
 
     if (img.includes('chapter2-02')) {
-      const cry = new Audio('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/crying sound.mp3');
+      const cry = new Audio('/audio/crying sound.mp3');
       cry.play().catch(() => { });
     }
 
     // chapter2-08: 下雨音效，从出现后一直播放到故事结束
     if (img.includes('chapter2-08')) {
       if (!rainAudioRef.current) {
-        const rain = new Audio('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/rain.mp3');
+        const rain = new Audio('/audio/rain.mp3');
         rain.loop = true;
         rain.volume = 0.65;
         rain.play().catch(() => { });
@@ -173,7 +173,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
       }}
     >
       {/* 翻页音效 */}
-      <audio ref={flipAudioRef} src="https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/audio/paper turn.mp3" preload="auto" />
+      <audio ref={flipAudioRef} src="/audio/paper turn.mp3" preload="auto" />
 
       {/* SVG 风吹波纹滤镜 */}
       <svg
@@ -206,7 +206,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
       <style>{`
         @font-face {
           font-family: 'ZiYue';
-          src: url('https://my-web-assets-1390392581.cos.ap-guangzhou.myqcloud.com/shaman%20asserts/fonts/ZiYueYingYinSong-2.ttf') format('truetype');
+          src: url('/fonts/ZiYueYingYinSong-2.ttf') format('truetype');
         }
         @keyframes breathHalo {
           0% { opacity: 0.85; transform: scale(1); }

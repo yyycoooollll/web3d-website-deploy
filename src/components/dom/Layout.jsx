@@ -487,39 +487,12 @@ const Layout = ({ children }) => {
               </div>
             </motion.div>
 
-            {/* Stage 1 交互提示：加载中显示进度，完成后显示点击提示 */}
-            {!isStarted && (
-              preloadComplete ? (
+            {/* Stage 1 交互提示：加载完成后显示点击提示，加载中由 LoadingScreen 统一显示进度 */}
+            {!isStarted && preloadComplete && (
                 <ActionHint
                   text="点击任意位置继续"
                   style={{ position: 'absolute', top: '67%', left: '50%', transform: 'translate(-50%, 0)', zIndex: 3 }}
                 />
-              ) : (
-                <div style={{
-                  position: 'absolute', top: '67%', left: '50%', transform: 'translate(-50%, 0)',
-                  zIndex: 3, textAlign: 'center', pointerEvents: 'none',
-                }}>
-                  {/* 进度条 */}
-                  <div style={{
-                    width: '220px', height: '2px', background: 'rgba(255,255,255,0.08)',
-                    borderRadius: 1, margin: '0 auto 10px', overflow: 'hidden',
-                  }}>
-                    <div style={{
-                      width: `${preloadProgress}%`, height: '100%',
-                      background: 'linear-gradient(90deg, rgba(255,255,255,0.15), rgba(255,255,255,0.4))',
-                      borderRadius: 1,
-                      transition: 'width 0.3s ease',
-                    }} />
-                  </div>
-                  {/* 进度文字 */}
-                  <span style={{
-                    color: 'rgba(255,255,255,0.35)', fontSize: '12px',
-                    letterSpacing: '3px', fontFamily: 'Inter, sans-serif',
-                  }}>
-                    资源加载中 {preloadProgress}%
-                  </span>
-                </div>
-              )
             )}
 
             {/* 第二阶段文字（原文）：运镜完成后右侧居中渐显 */}

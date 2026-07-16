@@ -6,22 +6,24 @@ import { useEffect, useState, useRef } from 'react'
 /**
  * 沉浸式叙事 Loading 过渡界面
  * - 使用 drei 的 useProgress 获取 Three.js 真实加载进度
+ * - 接受 preloadProgress / preloadComplete 显示资产预加载进度
  * - 极简黑底 + 宋体文字，契合民俗历史氛围
- * - 完成后延迟 800ms 再淡出
+ * - 两个加载都完成后延迟 800ms 再淡出
  */
-export default function LoadingScreen({ onComplete }) {
+export default function LoadingScreen({ onComplete, preloadProgress = 100, preloadComplete = true }) {
   const { progress, loaded, total } = useProgress()
   const [visible, setVisible] = useState(true)
   const [fadeOut, setFadeOut] = useState(false)
   const hasCompleted = useRef(false)
 
+  // 当 Three.js 加载 + 资产预加载 都完成时才淡出
+  const allDone = progress === 100 && preloadComplete
+
   useEffect(() => {
-    if (progress === 100 && !hasCompleted.current) {
+    if (allDone && !hasCompleted.current) {
       hasCompleted.current = true
-      // 延迟 800ms 后开始淡出
       const timer = setTimeout(() => {
         setFadeOut(true)
-        // 淡出动画结束后卸载
         setTimeout(() => {
           setVisible(false)
           onComplete?.()
@@ -29,11 +31,14 @@ export default function LoadingScreen({ onComplete }) {
       }, 800)
       return () => clearTimeout(timer)
     }
-  }, [progress, onComplete])
+  }, [allDone, onComplete])
 
   if (!visible) return null
 
-  const displayProgress = Math.round(progress)
+  // 显示 Three.js 和资产预加载中较慢的那个进度
+  const displayProgress = Math.round(Math.min(progress, preloadProgress))
+  const isPreloading = !preloadComplete
+  const preloadLabel = isPreloading ? `资源 ${preloadProgress}%` : `${displayProgress}%`
   // 根据进度选择不同的叙事文案
   const getNarrative = (p) => {
     if (p < 25) return 'North'
@@ -86,7 +91,7 @@ export default function LoadingScreen({ onComplete }) {
           className="text-[clamp(8px,1.4vw,11px)] tracking-[0.25em] text-white/15"
           style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
         >
-          {displayProgress}%
+          {preloadLabel}
         </span>
       </div>
 

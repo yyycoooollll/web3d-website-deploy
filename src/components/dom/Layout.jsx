@@ -9,6 +9,7 @@ import { OrbitControls, Html } from '@react-three/drei'
 import gsap from 'gsap'
 import * as THREE from 'three'
 import useSceneStore from '@/store/sceneStore'
+import useAssetPreloader from '@/hooks/useAssetPreloader'
 import HeadParticleBackground from '@/components/airaw/HeadParticleBackground'
 import CameraController from '@/components/airaw/CameraController'
 import DustText from '@/components/airaw/DustText'
@@ -116,6 +117,9 @@ const Layout = ({ children }) => {
   const [altarSceneActive, setAltarSceneActive] = useState(false)
   const [isTransitioning, setIsTransitioning] = useState(false)
   const [targetScene, setTargetScene] = useState(null)
+
+  // 资源预加载：所有资产下载完毕才能继续
+  const { progress: preloadProgress, complete: preloadComplete } = useAssetPreloader()
 
   // 场景切换：外部调用 window.__enterAltar() 触发黑屏转场
   const switchScene = (scene) => {
@@ -380,7 +384,7 @@ const Layout = ({ children }) => {
 
             {/* Layer 1: 3D Head Particle Background */}
             <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1 }}>
-              <LoadingScreen />
+              <LoadingScreen preloadProgress={preloadProgress} preloadComplete={preloadComplete} />
               <Canvas>
                 <PreloadAssets />
                 <CameraController isStarted={isStarted} />
@@ -389,10 +393,10 @@ const Layout = ({ children }) => {
               </Canvas>
             </div>
 
-            {/* Layer 2: Stage 1 Click Target */}
+            {/* Layer 2: Stage 1 Click Target — 预加载未完成时禁用点击 */}
             {!isStarted && (
               <div
-                onClick={() => { unlockAudio(); setIsStarted(true); }}
+                onClick={preloadComplete ? () => { unlockAudio(); setIsStarted(true); } : undefined}
                 style={{
                   position: 'absolute',
                   top: 0,
@@ -400,8 +404,8 @@ const Layout = ({ children }) => {
                   width: '100%',
                   height: '100%',
                   zIndex: 2,
-                  cursor: 'pointer',
-                  pointerEvents: 'auto',
+                  cursor: preloadComplete ? 'pointer' : 'default',
+                  pointerEvents: preloadComplete ? 'auto' : 'none',
                 }}
               />
             )}
@@ -483,12 +487,39 @@ const Layout = ({ children }) => {
               </div>
             </motion.div>
 
-            {/* Stage 1 交互提示 */}
+            {/* Stage 1 交互提示：加载中显示进度，完成后显示点击提示 */}
             {!isStarted && (
-              <ActionHint
-                text="点击任意位置继续"
-                style={{ position: 'absolute', top: '67%', left: '50%', transform: 'translate(-50%, 0)', zIndex: 3 }}
-              />
+              preloadComplete ? (
+                <ActionHint
+                  text="点击任意位置继续"
+                  style={{ position: 'absolute', top: '67%', left: '50%', transform: 'translate(-50%, 0)', zIndex: 3 }}
+                />
+              ) : (
+                <div style={{
+                  position: 'absolute', top: '67%', left: '50%', transform: 'translate(-50%, 0)',
+                  zIndex: 3, textAlign: 'center', pointerEvents: 'none',
+                }}>
+                  {/* 进度条 */}
+                  <div style={{
+                    width: '220px', height: '2px', background: 'rgba(255,255,255,0.08)',
+                    borderRadius: 1, margin: '0 auto 10px', overflow: 'hidden',
+                  }}>
+                    <div style={{
+                      width: `${preloadProgress}%`, height: '100%',
+                      background: 'linear-gradient(90deg, rgba(255,255,255,0.15), rgba(255,255,255,0.4))',
+                      borderRadius: 1,
+                      transition: 'width 0.3s ease',
+                    }} />
+                  </div>
+                  {/* 进度文字 */}
+                  <span style={{
+                    color: 'rgba(255,255,255,0.35)', fontSize: '12px',
+                    letterSpacing: '3px', fontFamily: 'Inter, sans-serif',
+                  }}>
+                    资源加载中 {preloadProgress}%
+                  </span>
+                </div>
+              )
             )}
 
             {/* 第二阶段文字（原文）：运镜完成后右侧居中渐显 */}

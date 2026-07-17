@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, useMemo } from 'react'
 import { usePathname } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { motion, AnimatePresence } from 'motion/react'
@@ -271,6 +271,16 @@ const Layout = ({ children }) => {
     return () => window.removeEventListener('mousemove', handleMouseMove)
   }, [])
 
+  // 隔离 Canvas：isStarted 不变时避免 Three.js 因预加载进度变化而重建
+  const splashCanvas = useMemo(() => (
+    <Canvas>
+      <PreloadAssets />
+      <CameraController isStarted={isStarted} />
+      <ambientLight intensity={2.5} />
+      <HeadParticleBackground isStarted={isStarted} />
+    </Canvas>
+  ), [isStarted])
+
   return (
     <div
       ref={ref}
@@ -385,12 +395,7 @@ const Layout = ({ children }) => {
             {/* Layer 1: 3D Head Particle Background */}
             <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1 }}>
               <LoadingScreen preloadProgress={preloadProgress} preloadComplete={preloadComplete} />
-              <Canvas>
-                <PreloadAssets />
-                <CameraController isStarted={isStarted} />
-                <ambientLight intensity={2.5} />
-                <HeadParticleBackground isStarted={isStarted} />
-              </Canvas>
+              {splashCanvas}
             </div>
 
             {/* Layer 2: Stage 1 Click Target — 预加载未完成时禁用点击 */}

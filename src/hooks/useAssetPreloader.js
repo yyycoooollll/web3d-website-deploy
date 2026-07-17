@@ -43,13 +43,13 @@ const BACKGROUND_ASSETS = [
   '/audio/night-insects.mp3',
 ];
 
-const POOL_SIZE = 3; // 低并发，不抢带宽
+const POOL_SIZE = 2; // 低并发，避免网络/渲染争抢
 
 /**
  * 资源预加载 Hook
- * - 临界资产：用 fetch 触发下载到浏览器 HTTP 缓存，不吞 Blob 避免内存爆炸
+ * - 临界资产：用 fetch 触发下载到浏览器 HTTP 缓存，不吞 Blob
  * - 后台资产：临界完成后静默预热
- * - 返回 { progress, complete } 只追踪临界资产
+ * - 进度更新节流到 300ms 一次，避免高频 setState 导致 Canvas 重渲染掉帧
  */
 export default function useAssetPreloader({ enabled = true } = {}) {
   const [criticalLoaded, setCriticalLoaded] = useState(0);
@@ -57,6 +57,8 @@ export default function useAssetPreloader({ enabled = true } = {}) {
   const startedRef = useRef(false);
   const abortedRef = useRef(false);
   const countRef = useRef(0);
+  const lastUpdateRef = useRef(0);
+  const pendingRef = useRef(false);
 
   const progress = criticalTotal > 0 ? Math.round((criticalLoaded / criticalTotal) * 100) : 100;
   const complete = criticalLoaded >= criticalTotal;
@@ -66,6 +68,29 @@ export default function useAssetPreloader({ enabled = true } = {}) {
     startedRef.current = true;
     abortedRef.current = false;
     countRef.current = 0;
+    lastUpdateRef.current = 0;
+    pendingRef.current = false;
+
+    // 节流更新：最多 300ms 一次，避免每次 fetch 完成都触发 Layout 重渲染
+    const scheduleUpdate = () => {
+      if (pendingRef.current) return;
+      const now = Date.now();
+      const elapsed = now - lastUpdateRef.current;
+      const isLast = countRef.current >= criticalTotal;
+
+      if (isLast || elapsed >= 300) {
+        lastUpdateRef.current = now;
+        pendingRef.current = false;
+        setCriticalLoaded(countRef.current);
+      } else {
+        pendingRef.current = true;
+        setTimeout(() => {
+          pendingRef.current = false;
+          lastUpdateRef.current = Date.now();
+          setCriticalLoaded(countRef.current);
+        }, 300 - elapsed);
+      }
+    };
 
     // --- Phase 1: 临界资产 ---
     const runPool = async (urls, onDone) => {
@@ -89,7 +114,7 @@ export default function useAssetPreloader({ enabled = true } = {}) {
 
     runPool(CRITICAL_ASSETS, () => {
       countRef.current += 1;
-      setCriticalLoaded(countRef.current);
+      scheduleUpdate();
     }).then(() => {
       // Phase 2: 后台资产（不追踪，静默下载到缓存）
       if (!abortedRef.current) {

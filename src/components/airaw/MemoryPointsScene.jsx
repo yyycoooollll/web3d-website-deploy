@@ -141,7 +141,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
     if (pointCloudData.positions.length > 0) {
       const rawCount = pointCloudData.positions.length / 3;
       const isScene2 = modelSrc.includes('scene2');
-      const MAX_POINTS = isScene2 ? 150000 : Infinity;
+      const MAX_POINTS = 120000; // 统一上限，door/scene2 都适用，GPU 友好
       const keepRatio = rawCount > MAX_POINTS ? MAX_POINTS / rawCount : 1.0;
 
       if (keepRatio < 1.0) {

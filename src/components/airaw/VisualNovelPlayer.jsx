@@ -22,7 +22,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
   });
 
   const currentSlide = story[currentIndex];
-  const flipAudioRef = useRef(typeof window !== 'undefined' ? new Audio('/audio/paper%20turn.mp3') : null);
+  const flipAudioRef = useRef(null);
   const rainAudioRef = useRef(null);
   const ignoreInitialClickRef = useRef(true);
   const [fadingOut, setFadingOut] = useState(false);
@@ -69,7 +69,11 @@ export default function VisualNovelPlayer({ story, onClose }) {
     }, 60);
     return () => clearTimeout(t);
   }, []);
-
+  // 客户端挂载后创建翻页音效（useRef 初始化在 SSR 时 window 不存在）
+  useEffect(() => {
+    flipAudioRef.current = new Audio('/audio/paper%20turn.mp3');
+    return () => { flipAudioRef.current = null; };
+  }, []);
   // 剧情音效触发
   useEffect(() => {
     if (!currentSlide) return;

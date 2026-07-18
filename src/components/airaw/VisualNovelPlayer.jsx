@@ -22,7 +22,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
   });
 
   const currentSlide = story[currentIndex];
-  const flipAudioRef = useRef(null);
+  const flipAudioRef = useRef(typeof window !== 'undefined' ? new Audio('/audio/paper%20turn.mp3') : null);
   const rainAudioRef = useRef(null);
   const ignoreInitialClickRef = useRef(true);
   const [fadingOut, setFadingOut] = useState(false);
@@ -172,8 +172,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
         perspective: '1500px',
       }}
     >
-      {/* 翻页音效 */}
-      <audio ref={flipAudioRef} src="/audio/paper turn.mp3" preload="auto" />
+      {/* 翻页音效 — 已改用 new Audio() 避免 HTMLAudioElement 加载时序问题 */}
 
       {/* SVG 风吹波纹滤镜 */}
       <svg

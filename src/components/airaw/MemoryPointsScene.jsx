@@ -98,7 +98,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
   const materialRef = useRef(null);
   const targetProgress = useRef(0);
   const currentProgress = useRef(0);
-  const keys = useRef({ w: false, a: false, s: false, d: false });
+  const keys = useRef({ w: false, a: false, s: false, d: false, arrowup: false, arrowdown: false, arrowleft: false, arrowright: false });
   const pointerLockRef = useRef(null);
   const navigatingRef = useRef(false);
   const savedCameraRef = useRef(null);
@@ -324,7 +324,7 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
       document.exitPointerLock();
     }
 
-    keys.current = { w: false, a: false, s: false, d: false };
+    keys.current = { w: false, a: false, s: false, d: false, arrowup: false, arrowdown: false, arrowleft: false, arrowright: false };
     targetProgress.current = 0;
     currentProgress.current = 0;
     navigatingRef.current = false;
@@ -564,8 +564,8 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
     // WASD 漫游逻辑：只有在 exploring 状态才执行
     if (cameraMode === 'exploring') {
       const speed = 5.0 * delta;
-      const dirZ = (keys.current.s ? 1 : 0) - (keys.current.w ? 1 : 0);
-      const dirX = (keys.current.d ? 1 : 0) - (keys.current.a ? 1 : 0);
+      const dirZ = (keys.current.s || keys.current.arrowdown ? 1 : 0) - (keys.current.w || keys.current.arrowup ? 1 : 0);
+      const dirX = (keys.current.d || keys.current.arrowright ? 1 : 0) - (keys.current.a || keys.current.arrowleft ? 1 : 0);
       const direction = new THREE.Vector3(dirX, 0, dirZ)
         .normalize()
         .multiplyScalar(speed);

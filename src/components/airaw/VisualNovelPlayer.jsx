@@ -69,11 +69,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
     }, 60);
     return () => clearTimeout(t);
   }, []);
-  // 客户端挂载后创建翻页音效（useRef 初始化在 SSR 时 window 不存在）
-  useEffect(() => {
-    flipAudioRef.current = new Audio('/audio/paper%20turn.mp3');
-    return () => { flipAudioRef.current = null; };
-  }, []);
+
   // 剧情音效触发
   useEffect(() => {
     if (!currentSlide) return;
@@ -88,7 +84,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
     }
 
     if (img.includes('chapter2-02')) {
-      const cry = new Audio('/audio/crying sound.mp3');
+      const cry = new Audio('/audio/crying%20sound.mp3');
       cry.play().catch(() => { });
     }
 
@@ -176,7 +172,8 @@ export default function VisualNovelPlayer({ story, onClose }) {
         perspective: '1500px',
       }}
     >
-      {/* 翻页音效 — 已改用 new Audio() 避免 HTMLAudioElement 加载时序问题 */}
+      {/* 翻页音效 */}
+      <audio ref={flipAudioRef} src="/audio/paper%20turn.mp3" preload="auto" />
 
       {/* SVG 风吹波纹滤镜 */}
       <svg

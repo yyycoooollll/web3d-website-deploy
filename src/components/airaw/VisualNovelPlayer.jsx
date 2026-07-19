@@ -84,7 +84,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
     }
 
     if (img.includes('chapter2-02')) {
-      const cry = new Audio('/audio/crying%20sound.mp3');
+      const cry = new Audio('/audio/crying-sound.mp3');
       cry.play().catch(() => { });
     }
 
@@ -173,7 +173,7 @@ export default function VisualNovelPlayer({ story, onClose }) {
       }}
     >
       {/* 翻页音效 */}
-      <audio ref={flipAudioRef} src="/audio/paper%20turn.mp3" preload="auto" />
+      <audio ref={flipAudioRef} src="/audio/paper-turn.mp3" preload="auto" />
 
       {/* SVG 风吹波纹滤镜 */}
       <svg

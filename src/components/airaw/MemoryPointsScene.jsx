@@ -14,8 +14,9 @@ import ScrollGuide from '@/components/airaw/ScrollGuide';
 import EnterButton from '@/components/airaw/EnterButton';
 import VisualNovelPlayer from '@/components/airaw/VisualNovelPlayer';
 import useSceneStore from '@/store/sceneStore';
+import { useLanguage } from '@/i18n/LanguageContext';
 import ActionHint from '@/components/airaw/ActionHint';
-import { storyData } from '@/data/storyData';
+import { storyData, getStoryData } from '@/data/storyData';
 import AltarModel from '@/components/airaw/AltarModel';
 
 function buildPointCloudData(rootScene) {
@@ -901,6 +902,8 @@ function PointCloudStage({ modelPath = '/models/door.glb', onNext, onTriggerStor
 }
 
 export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNext }) {
+  const { lang } = useLanguage();
+  const currentStory = getStoryData(lang);
   const [pointerLocked, setPointerLocked] = useState(false);
   const [activeStory, setActiveStory] = useState(null);
   const [isArticleOpen, setIsArticleOpen] = useState(false);
@@ -1004,7 +1007,7 @@ export default function MemoryPointsScene({ modelPath = '/models/door.glb', onNe
       {/* 视觉小说播放器：Canvas 外部，平级渲染 */}
       {activeStory && (
         <VisualNovelPlayer
-          story={storyData[activeStory]}
+          story={currentStory[activeStory]}
           onClose={handleCloseStory}
         />
       )}

@@ -20,13 +20,11 @@ import ArtifactOverlay from '@/components/airaw/ArtifactOverlay'
 import FadeTransition from '@/components/airaw/FadeTransition'
 import PreloadAssets from '@/components/airaw/PreloadAssets'
 import LoadingScreen from '@/components/airaw/LoadingScreen'
-import { getAltarData } from '@/data/AltarData'
-import { useLanguage } from '@/i18n/LanguageContext'
-import strings from '@/i18n/strings'
+import { altarArtifacts } from '@/data/AltarData'
 
 const Scene = dynamic(() => import('@/components/canvas/Scene'), { ssr: false })
 
-function AltarDebugView({ onArtifactArrive, onExit, artifacts = [] }) {
+function AltarDebugView({ onArtifactArrive, onExit }) {
   const { camera } = useThree();
   const [camPos, setCamPos] = useState([0, 0, 3]);
   const [camRotDeg, setCamRotDeg] = useState([0, 0, 0]);
@@ -71,7 +69,7 @@ function AltarDebugView({ onArtifactArrive, onExit, artifacts = [] }) {
       <AltarModel position={[0.35, -1.14, -0.75]} rotation={[-2 * Math.PI / 180, -38 * Math.PI / 180, 0]} scale={0.7} enablePick />
       <OrbitControls />
 
-      {artifacts.map((artifact, idx) => (
+      {altarArtifacts.map((artifact, idx) => (
         <InteractivePOI
           key={artifact.id}
           id={artifact.id}
@@ -101,9 +99,6 @@ function AltarDebugView({ onArtifactArrive, onExit, artifacts = [] }) {
 const Layout = ({ children }) => {
   const ref = useRef()
   const pathname = usePathname()
-  const { lang, toggleLang } = useLanguage()
-  const t = strings[lang]
-  const currentAltarArtifacts = getAltarData(lang)
   const { sceneState, showClickTip, whiteScreenOpacity, onMapDissolveComplete, setAudioUnlocked, splashResetCounter } = useSceneStore()
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const textParallaxRef = useRef({ x: 0, y: 0 })
@@ -303,7 +298,6 @@ const Layout = ({ children }) => {
             <AltarDebugView
               onArtifactArrive={setActiveArtifact}
               onExit={() => switchScene('scene2')}
-              artifacts={currentAltarArtifacts}
             />
           </Canvas>
           {!altarSceneActive && (
@@ -438,26 +432,6 @@ const Layout = ({ children }) => {
               />
             )}
 
-            {/* 语言切换按钮 */}
-            <div style={{ position: 'absolute', top: 24, right: 24, zIndex: 10 }}>
-              <button
-                onClick={(e) => { e.stopPropagation(); toggleLang(); }}
-                style={{
-                  background: 'rgba(255,255,255,0.06)',
-                  color: 'rgba(255,255,255,0.6)',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  borderRadius: 6,
-                  padding: '4px 12px',
-                  cursor: 'pointer',
-                  fontSize: 13,
-                  letterSpacing: 1,
-                  pointerEvents: 'auto',
-                }}
-              >
-                {lang === 'zh' ? 'EN' : '中'}
-              </button>
-            </div>
-
             {/* 耳机图标：模型居中下方，渐显 */}
             <motion.img
               ref={headphoneRef}
@@ -521,7 +495,7 @@ const Layout = ({ children }) => {
             {/* Stage 1 交互提示：加载完成后显示点击提示，加载中由 LoadingScreen 统一显示进度 */}
             {!isStarted && preloadComplete && (
                 <ActionHint
-                  text={t.clickContinue}
+                  text="点击任意位置继续"
                   style={{ position: 'absolute', top: '67%', left: '50%', transform: 'translate(-50%, 0)', zIndex: 3 }}
                 />
             )}
@@ -549,7 +523,7 @@ const Layout = ({ children }) => {
                   color: '#FFFFFF',
                   textIndent: '2em',
                 }}>
-                  <DustText isStarted={isDissolving}>{t.stage2_1}</DustText>
+                  <DustText isStarted={isDissolving}>在一楼的杂物间里，供奉着一座神坛，神坛因奶奶而起，据奶奶说，玉皇大帝、太上老君等众神住在那里。</DustText>
                 </div>
                 <div style={{
                   margin: 0,
@@ -560,12 +534,12 @@ const Layout = ({ children }) => {
                   color: '#FFFFFF',
                   textIndent: '2em',
                 }}>
-                  <DustText isStarted={isDissolving}>{t.stage2_2}</DustText>
+                  <DustText isStarted={isDissolving}>从我幼时记忆里，这个家族里的生活就和这个神坛有着切不断的联系。</DustText>
                 </div>
 
                 {!isDissolving && (
                   <ActionHint
-                    text={t.clickToContinue}
+                    text="点击继续"
                     style={{ marginTop: '20px' }}
                   />
                 )}
@@ -595,12 +569,12 @@ const Layout = ({ children }) => {
                   color: '#FFFFFF',
                   textIndent: '2em',
                 }}>
-                  <DustText isStarted={isDissolving}>{t.stage2_story1}</DustText>
+                  <DustText isStarted={isDissolving}>一位四十多岁的女人，深受疾病不愈的困扰，找到奶奶这来问仙。奶奶算出是一位吃药身亡的鬼魂跟着她，于是便烧纸钱将其送走。许久后女人前来道谢，已经面色红润、胖了不少。</DustText>
                 </div>
 
                 {!isDissolving && (
                   <ActionHint
-                    text={t.clickToContinue}
+                    text="点击继续"
                     style={{ marginTop: '20px' }}
                   />
                 )}
@@ -630,12 +604,12 @@ const Layout = ({ children }) => {
                   color: '#FFFFFF',
                   textIndent: '2em',
                 }}>
-                  <DustText isStarted={isDissolving}>{t.stage2_story2}</DustText>
+                  <DustText isStarted={isDissolving}>一位被鬼魂缠身的大叔，因面容枯槁、走路打颤来寻奶奶。奶奶算出是他已故多年的叔叔想找他作伴，便为他做了收魂仪式，备好了桃条、竹叶、茅草、米、鸡蛋，让他带一件贴身衣服来；仪式后供奉三天，再让他把米和鸡蛋蒸了吃，用那些植物沾水洗澡。许久后大叔前来道谢，已经恢复正常，过年还特意来探望奶奶。</DustText>
                 </div>
 
                 {!isDissolving && (
                   <ActionHint
-                    text={t.clickToContinue}
+                    text="点击继续"
                     style={{ marginTop: '20px' }}
                   />
                 )}

@@ -1,8 +1,8 @@
-const title = 'React Three Next Starter'
-const url = 'https://react-three-next.vercel.app/'
-const description = 'The easiest and fastest way to create a 3D website using React Three Fiber and NextJS'
-const author = 'Author'
-const twitter = '@pmndrs'
+const title = '神坛 — 交互式家族记忆'
+const url = 'https://www.shaman-web3d.site/'
+const description = '一段珍贵的家族记忆，2026 毕业作品 by Yunyou Ye'
+const author = 'Yunyou Ye'
+const twitter = '@yunyouye'
 
 export default function Head() {
   return (
@@ -20,7 +20,7 @@ export default function Head() {
       <meta name='description' content={description} />
       <meta
         name='keywords'
-        content='Software Engineer,Product Manager,Project Manager,Data Scientist,Computer Scientist'
+        content='神坛,家族记忆,交互式网页,3D,Three.js,萨满,民间信仰,毕业作品'
       />
       <meta name='robots' content='index,follow' />
       <meta name='distribution' content='web' />

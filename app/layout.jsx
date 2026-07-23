@@ -4,8 +4,8 @@ import { FullscreenToggle } from '@/components/dom/FullscreenToggle'
 import '@/global.css'
 
 export const metadata = {
-  title: 'Next.js + Three.js',
-  description: 'A minimal starter for Nextjs + React-three-fiber and Threejs.',
+  title: '神坛 — 交互式家族记忆',
+  description: '一段珍贵的家族记忆，2026 毕业作品 by Yunyou Ye',
 }
 
 export default function RootLayout({ children }) {

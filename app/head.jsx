@@ -1,6 +1,6 @@
-const title = '神坛 — 交互式家族记忆'
+const title = 'Shaman — A Digital Journey into Hakka Folk Belief'
 const url = 'https://www.shaman-web3d.site/'
-const description = '一段珍贵的家族记忆，2026 毕业作品 by Yunyou Ye'
+const description = 'A digital journey into Hakka folk belief, 2026 graduation artwork by Yunyou Ye'
 const author = 'Yunyou Ye'
 const twitter = '@yunyouye'
 
@@ -20,7 +20,7 @@ export default function Head() {
       <meta name='description' content={description} />
       <meta
         name='keywords'
-        content='神坛,家族记忆,交互式网页,3D,Three.js,萨满,民间信仰,毕业作品'
+        content='Shaman,Hakka,Folk Belief,Interactive Web,3D,Three.js,Graduation Artwork'
       />
       <meta name='robots' content='index,follow' />
       <meta name='distribution' content='web' />

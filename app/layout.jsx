@@ -4,8 +4,8 @@ import { FullscreenToggle } from '@/components/dom/FullscreenToggle'
 import '@/global.css'
 
 export const metadata = {
-  title: '神坛 — 交互式家族记忆',
-  description: '一段珍贵的家族记忆，2026 毕业作品 by Yunyou Ye',
+  title: 'Shaman — A Digital Journey into Hakka Folk Belief',
+  description: 'A digital journey into Hakka folk belief, 2026 graduation artwork by Yunyou Ye',
 }
 
 export default function RootLayout({ children }) {

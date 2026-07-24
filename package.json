@@ -27,6 +27,7 @@
     "@theatre/core": "^0.7.2",
     "@theatre/r3f": "^0.7.2",
     "@theatre/studio": "^0.7.2",
+    "@vercel/analytics": "^2.0.1",
     "glsl-random": "^0.0.5",
     "gsap": "^3.14.2",
     "gsplat": "^1.2.9",
